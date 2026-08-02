@@ -1,0 +1,44 @@
+'use strict';
+
+const path = require('path');
+const fontDir = path.join(process.cwd(), 'public', 'assets', 'fonts', 'certificates');
+const numberFromEnv = (name) => {
+  const value = Number(process.env[name] || 0);
+  return Number.isFinite(value) ? value : 0;
+};
+
+// PDF coordinates are points (72 points = 1 inch), measured from the bottom-left.
+module.exports = Object.freeze({
+  page: { width: 841.89, height: 595.28, orientation: 'landscape', physical: '297 x 210 mm' },
+  globalOffset: { x: numberFromEnv('PRINT_OFFSET_X'), y: numberFromEnv('PRINT_OFFSET_Y') },
+  calibration: { enabled: process.env.NODE_ENV !== 'production' && process.env.CERTIFICATE_PRINT_CALIBRATION === 'true', step: 36 },
+  fonts: {
+    canterbury_regular: path.join(fontDir, 'Canterbury-NYTTC-TEMPLATE-TEXT-Font.ttf'),
+    monotype_corsiva_regular: path.join(fontDir, 'MonotypeCorsiva-NYTTC-DYNAMIC-TEXT-Font.TTF'),
+    calibri_regular: path.join(fontDir, 'CalibriRegular.ttf'),
+    calibri_italic: path.join(fontDir, 'CalibriItalic.ttf'),
+    calibri_bold: path.join(fontDir, 'CalibriBold.ttf'),
+    certificate_regular: path.join(fontDir, 'Certificate-Regular.ttf'),
+  },
+  styles: {
+    static: { font: 'canterbury_regular', size: 20 }, dynamic: { font: 'monotype_corsiva_regular', size: 20, minSize: 13 },
+    meta: { font: 'calibri_regular', size: 16, minSize: 11 }, exam: { font: 'certificate_regular', size: 16, minSize: 12 },
+    footer: { font: 'calibri_regular', size: 12 }, signature: { font: 'calibri_italic', size: 15, minSize: 11 },
+    ampersand: { font: 'calibri_bold', size: 22 },
+  },
+  lines: { thickness: 0.55, dash: 2.1, gap: 2.4, underlineOffset: 4.5 },
+  registration: { labelX: 520, valueX: 650, valueWidth: 120, registrationY: 421, sessionY: 397 },
+  body: {
+    line1Y: 324, line2Y: 286.5, line3Y: 249, line4Y: 211.5, line5Y: 174,
+    line1: { labelX: 115, valueX: 315, valueWidth: 450 },
+    line2: { labelX: 115, fatherX: 270, fatherWidth: 145, ampersandX: 432, motherX: 463, motherWidth: 302 },
+    line3: { labelX: 115, valueX: 405, valueWidth: 360 },
+    line4: { labelX: 82, examX: 350, examWidth: 92, gradeLabelX: 460, gradeX: 660, gradeWidth: 105 },
+    line5: { hisX: 155, cgpaLabelX: 225, cgpaX: 320, cgpaWidth: 95, scaleX: 435 },
+  },
+  footer: {
+    publicationX: 82, publicationY: 112, issueX: 82, issueY: 94,
+    comparedLine: { startX: 330, endX: 455, y: 112 }, comparedCaptionY: 87,
+    controllerLine: { startX: 540, endX: 760, y: 112 }, controllerCaptionY: 87,
+  },
+});

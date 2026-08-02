@@ -152,6 +152,7 @@
 		var editButton = '<input type="button" class="btn btn-success btn-sm edit_cert_req mb-1" id="find_cert_'+v.id+'" data-id="'+v.id+'" value="Edit Request" '+ v.update_btn_is_enable+' title="' + ((v.update_request >= 1 )? 'Already have a edit request!':'') + '"/>';
 		var generationAction = '';
 		if(v.is_approved == 'Yes') {
+			var printAction = '<a class="btn btn-dark btn-sm ml-1 mb-1" target="_blank" rel="noopener" href="/certificate/'+encodeURIComponent(v.id)+'/print">Print</a>';
 			if(v.is_generated == 'Yes' && v.certificate_pdf_path) {
 				generationAction =
 					'<a class="btn btn-info btn-sm ml-1 mb-1" target="_blank" href="'+v.certificate_pdf_path+'">View PDF</a>'+
@@ -168,6 +169,7 @@
 						'<button type="submit" class="btn btn-sm btn-primary">Generate Certificate</button>'+
 					'</form>';
 			}
+			generationAction = printAction + generationAction;
 		} else {
 			generationAction = '<div class="ml-1 d-inline-block align-top"><span class="badge badge-warning">Pending Approval</span><button type="button" class="btn btn-sm btn-secondary ml-1" disabled>Generate Disabled</button><small class="text-muted d-block">Approve this certificate before generating PDF.</small></div>';
 		}
