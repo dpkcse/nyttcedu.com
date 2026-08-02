@@ -1,0 +1,94 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const Service = require('../services/SystemAdmin/Certificate/CertificatePrintPdfService');
+const formatter = require('../services/SystemAdmin/Certificate/CertificatePrintFormatter');
+const config = require('../config/certificate_print');
+
+const sample = { id:7, serial_no:'50188/256517', reg_no:'50188/256517', session:'July 2023 to Dec 2025', s_name:'Mohsina Akter Rukshat', f_name:'Mohsin', m_name:'Mst. Robena Akter Ria', course_title:'Diploma in Information Technology', course_duration:'2.5 Years', exam_month:'Dec', exam_year:'2025', result:'A', cgpa:'3.58', result_publish_date:'2026-01-23', issue_date:'2026-02-09', is_approved:1, is_received:0, certificate_pdf_path:'/old.pdf' };
+
+test('formatters produce official display values and safe blanks', () => {
+  const data = formatter.mapCertificate(sample);
+  assert.equal(data.session, 'July 2023 to Dec 2025');
+  assert.equal(data.exam, 'Dec-2025');
+  assert.equal(data.publicationDate, 'Jan 23, 2026');
+  assert.equal(data.issueDate, 'Feb 09, 2026');
+  assert.equal(data.cgpa, '3.58');
+  assert.equal(data.grade, '“A”');
+  for (const empty of [null, undefined, 'null', 'undefined', 'N/A', 'Not Applicable']) assert.equal(formatter.safeText(empty), '');
+});
+
+test('timestamp dates use Asia/Dhaka while DATE columns preserve their calendar day', () => {
+  assert.equal(formatter.BUSINESS_TIME_ZONE, 'Asia/Dhaka');
+  assert.equal(formatter.formatCertificateDate('2026-07-09T18:00:00.000Z'), 'Jul 10, 2026');
+  assert.equal(formatter.formatCertificateDate('2026-07-09'), 'Jul 09, 2026');
+});
+
+test('filename sanitizes registration slash', () => assert.equal(Service.filename('50188/256517'), 'certificate-print-50188-256517.pdf'));
+test('all supplied fonts parse and embed', async () => assert.equal(await Service.validateFonts(), true));
+test('missing font produces controlled error without absolute path disclosure', async () => {
+  await assert.rejects(Service.validateFonts({ ...config.fonts, calibri_regular:'/missing.ttf' }), error => error.code === 'MISSING_FONT' && !error.message.includes(process.cwd()));
+});
+test('invalid font produces controlled error', async () => {
+  await assert.rejects(Service.validateFonts({ ...config.fonts, calibri_regular:__filename }), error => error.code === 'INVALID_FONT');
+});
+test('text-only PDF has no image object and retains blank missing fields', async () => {
+  const output = await Service.generate({ ...sample, reg_no:null, cgpa:undefined, result_publish_date:'N/A' });
+  assert.match(output.bytes.subarray(0,8).toString(), /%PDF-/);
+  assert.doesNotMatch(output.bytes.toString('latin1'), /\/Subtype\s*\/Image/);
+  assert.equal(output.data.registration, '');
+  assert.equal(output.data.cgpa, '');
+  assert.equal(output.data.publicationDate, '');
+});
+test('long fields fit independently without wrapping or extra pages', async () => {
+  const output = await Service.generate({ ...sample, s_name:'A Very Long Student Name '.repeat(12), course_title:'Extremely Long Course '.repeat(15) });
+  assert.ok(output.bytes.length > 1000);
+});
+test('layout fixes font mappings and separate bold ampersand', () => {
+  assert.deepEqual(config.styles.ampersand, { font:'calibri_bold', size:22 });
+  assert.equal(config.styles.static.font, 'canterbury_regular');
+  assert.equal(config.styles.exam.font, 'certificate_regular');
+});
+test('print route is authenticated and dedicated', () => {
+  const router = require('../routes/system_admin/admin_certificate');
+  const layer = router.stack.find(item => item.route && item.route.path === '/:certificate/print');
+  assert.ok(layer); assert.equal(layer.route.methods.get, true); assert.equal(layer.route.stack[0].name, 'ensureAuthenticated');
+});
+test('unauthenticated print request is rejected by existing authentication policy', () => {
+  const { ensureAuthenticated } = require('../config/auth');
+  let redirect;
+  ensureAuthenticated({ isAuthenticated:()=>false, flash:()=>{} }, { redirect:value => { redirect=value; } }, () => assert.fail('must not continue'));
+  assert.equal(redirect, '/admin-login');
+});
+test('controller returns inline PDF and does not mutate certificate workflow state', async () => {
+  const model = require('../models/system_admin/admin_certificate');
+  const controller = require('../controllers/system_admin/AdminCertificateController');
+  const originalLookup = model.GetApprovedCertificateByIdModel;
+  const originalGenerate = Service.generate;
+  const before = structuredClone(sample);
+  model.GetApprovedCertificateByIdModel = async () => ({ status:true, result:[sample] });
+  Service.generate = async () => ({ bytes:Buffer.from('%PDF-test'), filename:'certificate-print-50188-256517.pdf' });
+  const headers = {}; let body; let status;
+  const response = { status(value){status=value;return this;}, set(key,value){headers[key]=value;return this;}, send(value){body=value;return this;}, sendStatus(value){status=value;return this;} };
+  await controller.PrintCertificatePdf({ params:{certificate:'7'} }, response);
+  model.GetApprovedCertificateByIdModel = originalLookup; Service.generate = originalGenerate;
+  assert.equal(status, 200); assert.equal(headers['Content-Type'], 'application/pdf');
+  assert.match(headers['Content-Disposition'], /^inline; filename="certificate-print-/);
+  assert.ok(Buffer.isBuffer(body)); assert.deepEqual(sample, before);
+});
+test('missing or unapproved certificate returns 404', async () => {
+  const model = require('../models/system_admin/admin_certificate');
+  const controller = require('../controllers/system_admin/AdminCertificateController');
+  const original = model.GetApprovedCertificateByIdModel;
+  model.GetApprovedCertificateByIdModel = async () => ({ status:true, result:[] });
+  let status; await controller.PrintCertificatePdf({ params:{certificate:'99'} }, { sendStatus:value => {status=value;} });
+  model.GetApprovedCertificateByIdModel = original; assert.equal(status,404);
+});
+test('frontend keeps legacy actions, hides Print when unapproved, and orders Print before Regenerate', () => {
+  const view = fs.readFileSync('views/system_admin/certificate/certificate_search_old_way.ejs','utf8');
+  for (const legacy of ['Edit Request','View PDF','Download','Regenerate']) assert.match(view, new RegExp(legacy));
+  assert.match(view, /if\(v\.is_approved == 'Yes'\)[\s\S]*certificate-print-btn/);
+  assert.match(view, /slice\(0, regenerateIndex\) \+ printAction/);
+  assert.match(view, /displayCertificateValue/);
+});

@@ -148,10 +148,15 @@
 		return value == 'Yes' ? certificateBadge('Generated', 'badge-success') : certificateBadge('Not Generated', 'badge-secondary');
 	}
 
+	function displayCertificateValue(value) {
+		return value === null || value === undefined || /^(null|undefined|n\/a|not applicable)$/i.test(String(value).trim()) ? '&mdash;' : $('<div>').text(value).html();
+	}
+
 	function buildCertificateAction(v) {
 		var editButton = '<input type="button" class="btn btn-success btn-sm edit_cert_req mb-1" id="find_cert_'+v.id+'" data-id="'+v.id+'" value="Edit Request" '+ v.update_btn_is_enable+' title="' + ((v.update_request >= 1 )? 'Already have a edit request!':'') + '"/>';
 		var generationAction = '';
 		if(v.is_approved == 'Yes') {
+			var printAction = '<a class="btn btn-primary btn-sm certificate-print-btn ml-1 mb-1" target="_blank" rel="noopener noreferrer" href="/certificate/'+encodeURIComponent(v.id)+'/print">Print</a>';
 			if(v.is_generated == 'Yes' && v.certificate_pdf_path) {
 				generationAction =
 					'<a class="btn btn-info btn-sm ml-1 mb-1" target="_blank" href="'+v.certificate_pdf_path+'">View PDF</a>'+
@@ -167,6 +172,12 @@
 						'<input type="hidden" name="certificate_id" value="'+v.id+'">'+
 						'<button type="submit" class="btn btn-sm btn-primary">Generate Certificate</button>'+
 					'</form>';
+			}
+			var regenerateIndex = generationAction.indexOf('<form');
+			if(regenerateIndex >= 0 && v.is_generated == 'Yes') {
+				generationAction = generationAction.slice(0, regenerateIndex) + printAction + generationAction.slice(regenerateIndex);
+			} else {
+				generationAction = printAction + generationAction;
 			}
 		} else {
 			generationAction = '<div class="ml-1 d-inline-block align-top"><span class="badge badge-warning">Pending Approval</span><button type="button" class="btn btn-sm btn-secondary ml-1" disabled>Generate Disabled</button><small class="text-muted d-block">Approve this certificate before generating PDF.</small></div>';
@@ -205,27 +216,27 @@
               // $('#datatable-sc-result > tbody').append(
 								tr += '<tr>' +
 									'<td>'+(++i)+'</td>'+
-									'<td>'+ v.serial_no +'</td>'+
-									'<td>'+ v.s_name +'</td>'+
-									'<td>'+ v.f_name +'</td>'+
-									'<td>'+ v.m_name +'</td>'+
-									'<td>'+ v.course_title +'</td>'+
-									'<td>'+ v.session +'</td>'+
-									'<td>'+ v.passing_year +'</td>'+
-									'<td>'+ v.result +'</td>'+
-									'<td>'+ v.reg_no +'</td>'+
-									'<td>'+ v.roll_no +'</td>'+
-									'<td>'+ v.course_duration +'</td>'+
-									'<td>'+ v.exam_month +'</td>'+
-									'<td>'+ v.exam_year +'</td>'+
-									'<td>'+ v.cgpa +'</td>'+
-									'<td>'+ v.result_publish_date +'</td>'+
-									'<td>'+ v.issue_date +'</td>'+
+									'<td>'+ displayCertificateValue(v.serial_no) +'</td>'+
+									'<td>'+ displayCertificateValue(v.s_name) +'</td>'+
+									'<td>'+ displayCertificateValue(v.f_name) +'</td>'+
+									'<td>'+ displayCertificateValue(v.m_name) +'</td>'+
+									'<td>'+ displayCertificateValue(v.course_title) +'</td>'+
+									'<td>'+ displayCertificateValue(v.session) +'</td>'+
+									'<td>'+ displayCertificateValue(v.passing_year) +'</td>'+
+									'<td>'+ displayCertificateValue(v.result) +'</td>'+
+									'<td>'+ displayCertificateValue(v.reg_no) +'</td>'+
+									'<td>'+ displayCertificateValue(v.roll_no) +'</td>'+
+									'<td>'+ displayCertificateValue(v.course_duration) +'</td>'+
+									'<td>'+ displayCertificateValue(v.exam_month) +'</td>'+
+									'<td>'+ displayCertificateValue(v.exam_year) +'</td>'+
+									'<td>'+ displayCertificateValue(v.cgpa) +'</td>'+
+									'<td>'+ displayCertificateValue(v.result_publish_date) +'</td>'+
+									'<td>'+ displayCertificateValue(v.issue_date) +'</td>'+
 									'<td>'+ buildApprovedBadge(v.is_approved) +'</td>'+
 									'<td>'+ v.is_insert_or_update +'</td>'+
 									'<td>'+ buildGeneratedBadge(v.is_generated) +'</td>'+
 									'<td>'+ v.is_received +'</td>'+
-									'<td>'+ v.received_date +'</td>'+
+									'<td>'+ displayCertificateValue(v.received_date) +'</td>'+
 									'<td>'+ buildCertificateAction(v) +'</td>'+									
 								'</tr>';
 							// );
