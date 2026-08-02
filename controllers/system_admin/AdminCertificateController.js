@@ -325,6 +325,26 @@ var self = (module.exports = {
 	},
 
 
+	PrintCertificatePdf : async function(req, res, next) {
+		try {
+			const certificateId = Number.parseInt(req.params.certificate, 10);
+			if (!Number.isSafeInteger(certificateId) || certificateId < 1) return res.sendStatus(404);
+			const AdminCertificateModel = require('../../models/system_admin/admin_certificate');
+			const found = await AdminCertificateModel.GetApprovedCertificateByIdModel(certificateId);
+			if (!found.status || !found.result || found.result.length !== 1) return res.sendStatus(404);
+			const CertificatePrintPdfService = require('../../services/SystemAdmin/Certificate/CertificatePrintPdfService');
+			const generated = await CertificatePrintPdfService.generate(found.result[0]);
+			res.status(200);
+			res.set('Content-Type', 'application/pdf');
+			res.set('Content-Disposition', `inline; filename="${generated.filename}"`);
+			res.set('Content-Length', String(generated.bytes.length));
+			return res.send(generated.bytes);
+		} catch (err) {
+			console.error('Certificate print PDF generation failed:', err.code || err.message);
+			return res.status(500).send('Certificate print PDF could not be generated. Verify the configured certificate fonts and contact an administrator.');
+		}
+	},
+
 	GenerateCertificatePdf : async function(req, res, next) {
 		const wantsJson = req.xhr || (req.headers.accept && req.headers.accept.indexOf('application/json') !== -1);
 		//req.xhr = This is an Express property that is true if the request was made using an AJAX/XMLHttpRequest.

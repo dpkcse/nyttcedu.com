@@ -26,6 +26,8 @@ router.post('/cancel-edit-request', ensureAuthenticated, AdminCertificateControl
 router.post('/allow-edit-request', ensureAuthenticated, AdminCertificateController.AllowEditRequest);
 router.post('/allow-edit-request-check-for-current-user', ensureAuthenticated, AdminCertificateController.IsAllowEditReqForCurrentUser);
 
+router.get('/:certificate/print', ensureAuthenticated, AdminCertificateController.PrintCertificatePdf);
+
 router.post('/generate-pdf', ensureAuthenticated, AdminCertificateController.GenerateCertificatePdf);
 
 router.get('/update-certificate-old-way/:id', ensureAuthenticated, AdminCertificateController.UpdateCertOldWayGet);

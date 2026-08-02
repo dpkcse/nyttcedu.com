@@ -15,21 +15,12 @@ const TEMPLATE_IMAGE_MISSING_MESSAGE = 'Certificate PNG template not found. Plea
 const GENERATED_DIR = path.join(process.cwd(), 'public', 'uploads', 'certificates', 'generated');
 const PUBLIC_GENERATED_DIR = '/uploads/certificates/generated';
 const FONT_DIR = path.join(process.cwd(), 'public', 'assets', 'fonts', 'certificates');
-<<<<<<< HEAD
-// const DYNAMIC_FONT_PATH = path.join(FONT_DIR, 'Canterbury.ttf');
-const DYNAMIC_FONT_PATH = path.join(FONT_DIR, 'CalibriBold.ttf');
-// const STATIC_FONT_PATH = path.join(FONT_DIR, 'CalibriItalic.ttf');
-// const STATIC_FONT_PATH = path.join(FONT_DIR, 'MonotypeCorsiva-NYTTC-DYNAMIC-TEXT-Font.ttf');
-const STATIC_FONT_PATH = path.join(FONT_DIR, 'Canterbury-NYTTC-TEMPLATE-TEXT-Font.ttf');
-const STATIC_CALIBRI_BOLD_FONT_PATH = path.join(FONT_DIR, 'CalibriBold.ttf');
-=======
 
 const CALIBRI_RGLR_FONT_PATH = path.join(FONT_DIR, 'CalibriRegular.ttf');
 const CALIBRI_ITALIC_FONT_PATH = path.join(FONT_DIR, 'CalibriItalic.ttf');
 const CANTERBURY_TEMPLATE_FONT_PATH = path.join(FONT_DIR, 'Canterbury-NYTTC-TEMPLATE-TEXT-Font.ttf');
 const MONOTYPE_CORSIVA_TEXT_FONT_PATH = path.join(FONT_DIR, 'MonotypeCorsiva-NYTTC-DYNAMIC-TEXT-Font.TTF');
 
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
 
 const PAGE = { width: 841.89, height: 595.28 }; // A4 landscape points.
 const PX_TO_PT = 72 / 96;
@@ -251,19 +242,11 @@ function bodyBounds() {
 function drawJustifiedLabelValueLine(page, { y, label, value }, fonts) {
   const { left, right } = bodyBounds();
   const size = CERTIFICATE_LAYOUT.body.fontSize;
-<<<<<<< HEAD
-  const labelWidth = textWidth(fonts.staticBodyFont, label, size);
-  const valueX = left + labelWidth + INLINE_GAP;
-  const valueWidth = Math.max(0, right - valueX);
-  drawText(page, label, { x: left, y, font: fonts.staticBodyFont, size });
-  drawValueWithUnderline(page, value, { x: valueX, y, width: valueWidth, font: fonts.dynamicFont, size });
-=======
   const labelWidth = textWidth(fonts.cantaburyFont, label, size);
   const valueX = left + labelWidth + INLINE_GAP;
   const valueWidth = Math.max(0, right - valueX);
   drawText(page, label, { x: left, y, font: fonts.cantaburyFont, size });
   drawValueWithUnderline(page, value, { x: valueX, y, width: valueWidth, font: fonts.monotypeCorsiva, size });
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
 }
 
 function drawExamGradeLine(page, { y, examMonth, grade }, fonts) {
@@ -271,30 +254,18 @@ function drawExamGradeLine(page, { y, examMonth, grade }, fonts) {
   const size = CERTIFICATE_LAYOUT.body.fontSize;
   const examLabel = 'Examination Held in the Month of';
   const gradeLabel = 'He/She Secured Grade';
-<<<<<<< HEAD
-  const examLabelWidth = textWidth(fonts.staticBodyFont, examLabel, size);
-  const gradeLabelWidth = textWidth(fonts.staticBodyFont, gradeLabel, size);
-=======
   const examLabelWidth = textWidth(fonts.cantaburyFont, examLabel, size);
   const gradeLabelWidth = textWidth(fonts.cantaburyFont, gradeLabel, size);
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
   const compactGradeWidth = pxToPt(72);
   const examX = left + examLabelWidth + INLINE_GAP;
   const gradeValueX = right - compactGradeWidth;
   const gradeLabelX = gradeValueX - INLINE_GAP - gradeLabelWidth;
   const examWidth = Math.max(pxToPt(95), gradeLabelX - INLINE_GAP - examX);
 
-<<<<<<< HEAD
-  drawText(page, examLabel, { x: left, y, font: fonts.staticBodyFont, size });
-  drawValueWithUnderline(page, examMonth, { x: examX, y, width: examWidth, font: fonts.dynamicFont, size });
-  drawText(page, gradeLabel, { x: gradeLabelX, y, font: fonts.staticBodyFont, size });
-  drawValueWithUnderline(page, grade, { x: gradeValueX, y, width: compactGradeWidth, font: fonts.dynamicFont, size });
-=======
   drawText(page, examLabel, { x: left, y, font: fonts.cantaburyFont, size });
   drawValueWithUnderline(page, examMonth, { x: examX, y, width: examWidth, font: fonts.monotypeCorsiva, size });
   drawText(page, gradeLabel, { x: gradeLabelX, y, font: fonts.cantaburyFont, size });
   drawValueWithUnderline(page, grade, { x: gradeValueX, y, width: compactGradeWidth, font: fonts.monotypeCorsiva, size });
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
 }
 
 function drawCgpaLine(page, { y, cgpa }, fonts) {
@@ -304,13 +275,8 @@ function drawCgpaLine(page, { y, cgpa }, fonts) {
   const scaleText = 'on a scale of 4.00.'; //No
 
 
-<<<<<<< HEAD
-  const gpaLabelWidth = textWidth(fonts.staticBodyFont, gpaHisLabel, size);//123.12
-  //const scaleTextWidth = textWidth(fonts.staticBodyFont, scaleText, size);//113.46
-=======
   const gpaLabelWidth = textWidth(fonts.cantaburyFont, gpaHisLabel, size);//123.12
   //const scaleTextWidth = textWidth(fonts.cantaburyFont, scaleText, size);//113.46
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
   const cgpaX = left + gpaLabelWidth + INLINE_GAP;//247.62
   const scaleX = left + cgpaX + INLINE_GAP;  //228.96
   const cgpaWidth = Math.max(pxToPt(60), scaleX - INLINE_GAP - cgpaX); //= -27
@@ -329,15 +295,9 @@ function drawCgpaLine(page, { y, cgpa }, fonts) {
   console.log("scaleX", scaleX)  //228.96
   console.log("cgpaWidth", cgpaWidth)//-27
 // =====???
-<<<<<<< HEAD
-  drawText(page, gpaHisLabel, { x: left, y, font: fonts.staticBodyFont, size });
-  drawValueWithUnderline(page, cgpa, { x: cgpaX, y, width: cgpaWidth, font: fonts.dynamicFont, size });
-  drawText(page, scaleText, { x: scaleX, y, font: fonts.staticBodyFont, size });
-=======
   drawText(page, gpaHisLabel, { x: left, y, font: fonts.cantaburyFont, size });
   drawValueWithUnderline(page, cgpa, { x: cgpaX, y, width: cgpaWidth, font: fonts.monotypeCorsiva, size });
   drawText(page, scaleText, { x: scaleX, y, font: fonts.cantaburyFont, size });
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
 }
 
 function drawBottomSection(page, fonts, values) {
@@ -350,28 +310,17 @@ function drawBottomSection(page, fonts, values) {
   const lineY = labelY + pxToPt(22.5);
   const dateTopY = labelY + pxToPt(36);
 
-<<<<<<< HEAD
-  drawText(page, 'Date of Publication of Result:', { x: dateX, y: dateTopY, font: fonts.normalFont, size: CERTIFICATE_LAYOUT.dates.size });
-  drawText(page, values.publicationDate, { x: dateX + pxToPt(176), y: dateTopY, font: fonts.normalFont, size: CERTIFICATE_LAYOUT.dates.size, maxWidth: pxToPt(96), minSize: pxToPt(10), color: INK });
-  drawText(page, 'Date of Issue:', { x: dateX, y: dateTopY - CERTIFICATE_LAYOUT.dates.lineGap, font: fonts.normalFont, size: CERTIFICATE_LAYOUT.dates.size });
-  drawText(page, values.issueDate, { x: dateX + pxToPt(91), y: dateTopY - CERTIFICATE_LAYOUT.dates.lineGap, font: fonts.normalFont, size: CERTIFICATE_LAYOUT.dates.size, maxWidth: pxToPt(126), minSize: pxToPt(10), color: INK });
-=======
   drawText(page, 'Date of Publication of Result:', { x: dateX, y: dateTopY, font: fonts.timesRomanFont, size: CERTIFICATE_LAYOUT.dates.size });
   drawText(page, values.publicationDate, { x: dateX + pxToPt(176), y: dateTopY, font: fonts.timesRomanFont, size: CERTIFICATE_LAYOUT.dates.size, maxWidth: pxToPt(96), minSize: pxToPt(10), color: INK });
   drawText(page, 'Date of Issue:', { x: dateX, y: dateTopY - CERTIFICATE_LAYOUT.dates.lineGap, font: fonts.timesRomanFont, size: CERTIFICATE_LAYOUT.dates.size });
   drawText(page, values.issueDate, { x: dateX + pxToPt(91), y: dateTopY - CERTIFICATE_LAYOUT.dates.lineGap, font: fonts.timesRomanFont, size: CERTIFICATE_LAYOUT.dates.size, maxWidth: pxToPt(126), minSize: pxToPt(10), color: INK });
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
 
   [
     { x: comparedX, width: CERTIFICATE_LAYOUT.compared.width, label: 'Compared by' },
     { x: controllerX, width: CERTIFICATE_LAYOUT.controller.width, label: 'Deputy/Controller of Examinations' },
   ].forEach((signature) => {
     page.drawLine({ start: { x: signature.x + pxToPt(11), y: lineY }, end: { x: signature.x + signature.width - pxToPt(11), y: lineY }, thickness: 0.65, color: LINE_INK });
-<<<<<<< HEAD
-    drawCenteredText(page, signature.label, { centerX: signature.x + signature.width / 2, y: labelY, font: fonts.normalFont, size: pxToPt(13.5), maxWidth: signature.width - pxToPt(11) });
-=======
     drawCenteredText(page, signature.label, { centerX: signature.x + signature.width / 2, y: labelY, font: fonts.timesRomanFont, size: pxToPt(13.5), maxWidth: signature.width - pxToPt(11) });
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
   });
 
   return { x: qrX, y: labelY - pxToPt(1), width: CERTIFICATE_LAYOUT.qrCode.width, height: CERTIFICATE_LAYOUT.qrCode.height };
@@ -394,23 +343,6 @@ async function embedCertificateFonts(pdfDoc) {
 
   pdfDoc.registerFontkit(fontkit);
   try {
-<<<<<<< HEAD
-    const [dynamicFontBytes, staticFontBytes, calibriBoldFontBytes] = await Promise.all([
-      readRequiredFont(DYNAMIC_FONT_PATH, 'dynamic'),
-      readRequiredFont(STATIC_FONT_PATH, 'static'),
-      readRequiredFont(STATIC_CALIBRI_BOLD_FONT_PATH, 'static'),
-    ]);
-    const normalFont = await pdfDoc.embedFont(StandardFonts.TimesRoman);
-    const staticBodyFont = await pdfDoc.embedFont(staticFontBytes, { subset: true });
-    const calibriBoldFont = await pdfDoc.embedFont(calibriBoldFontBytes, { subset: true });
-    const dynamicFont = await pdfDoc.embedFont(dynamicFontBytes, { subset: true });
-
-    return {
-      normalFont,
-      staticBodyFont,
-      dynamicFont,
-      calibriBoldFont
-=======
     const [monotypeCorsivaFontBytes, cantaburyFontBytes, calibriRegularFontBytes, calibriItalicFontBytes] = await Promise.all([
       readRequiredFont(MONOTYPE_CORSIVA_TEXT_FONT_PATH, 'dynamic'),
       readRequiredFont(CANTERBURY_TEMPLATE_FONT_PATH, 'static'),
@@ -429,7 +361,6 @@ async function embedCertificateFonts(pdfDoc) {
       monotypeCorsiva,
       calibriRegularFont,
       calibriItalicFont
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
     };
   } catch (error) {
     if (String(error.message || '').indexOf('Certificate PDF font') !== -1) throw error;
@@ -465,13 +396,6 @@ class CertificatePdfService {
     const page = pdfDoc.addPage([PAGE.width, PAGE.height]);
     page.drawImage(templateImage, { x: 0, y: 0, width: PAGE.width, height: PAGE.height });
 
-<<<<<<< HEAD
-    const { staticBodyFont, dynamicFont, normalFont } = await embedCertificateFonts(pdfDoc);
-    const fonts = {
-      normalFont,
-      staticBodyFont,
-      dynamicFont,
-=======
     const { timesRomanFont, cantaburyFont, monotypeCorsiva, calibriRegularFont, calibriItalicFont } = await embedCertificateFonts(pdfDoc);
     const fonts = {
       timesRomanFont,
@@ -479,7 +403,6 @@ class CertificatePdfService {
       monotypeCorsiva,
       calibriRegularFont,
       calibriItalicFont
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
     };
     await fs.promises.mkdir(GENERATED_DIR, { recursive: true });
     const qr = await CertificateQrService.generate(safeSerial);
@@ -493,16 +416,6 @@ class CertificatePdfService {
     const issueDate = formatCertificateDate(certificate.issue_date) || formatCertificateDate(new Date().toISOString().slice(0, 10));
     const publicationDate = formatCertificateDate(certificate.result_publish_date);
 
-<<<<<<< HEAD
-    drawText(page, 'SL No-', { x: layout.serial.x, y: layout.serial.y, font: fonts.normalFont, size: layout.serial.size });
-    drawValueWithUnderline(page, formatSerial(safeSerial), { x: layout.serial.x + pxToPt(58), y: layout.serial.y, width: layout.serial.valueWidth, font: fonts.dynamicFont, size: layout.serial.size, minSize: pxToPt(12), align: 'left' });
-
-    drawText(page, 'Registration No.', { x: layout.meta.labelX, y: layout.meta.y, font: fonts.normalFont, size: layout.meta.size, maxWidth: layout.meta.labelWidth, align: 'right' });
-    drawValueWithUnderline(page, cleanValue(certificate.reg_no || certificate.id), { x: layout.meta.valueX, y: layout.meta.y, width: layout.meta.valueWidth, font: fonts.dynamicFont, size: layout.meta.size, minSize: pxToPt(10), align: 'left' });
-    
-    drawText(page, 'Session.', { x: layout.meta.labelX, y: layout.meta.y - layout.meta.rowGap, font: fonts.normalFont, size: layout.meta.size, maxWidth: layout.meta.labelWidth, align: 'right' });
-    drawValueWithUnderline(page, cleanValue(certificate.session), { x: layout.meta.valueX, y: layout.meta.y - layout.meta.rowGap, width: layout.meta.valueWidth, font: fonts.dynamicFont, size: layout.meta.size, minSize: pxToPt(10), align: 'left' });
-=======
     drawText(page, 'SL No-', { x: layout.serial.x, y: layout.serial.y, font: fonts.timesRomanFont, size: layout.serial.size });
     drawValueWithUnderline(page, formatSerial(safeSerial), { x: layout.serial.x + pxToPt(58), y: layout.serial.y, width: layout.serial.valueWidth, font: fonts.monotypeCorsiva, size: layout.serial.size, minSize: pxToPt(12), align: 'left' });
 
@@ -511,7 +424,6 @@ class CertificatePdfService {
     
     drawText(page, 'Session.', { x: layout.meta.labelX, y: layout.meta.y - layout.meta.rowGap, font: fonts.timesRomanFont, size: layout.meta.size, maxWidth: layout.meta.labelWidth, align: 'right' });
     drawValueWithUnderline(page, cleanValue(certificate.session), { x: layout.meta.valueX, y: layout.meta.y - layout.meta.rowGap, width: layout.meta.valueWidth, font: fonts.monotypeCorsiva, size: layout.meta.size, minSize: pxToPt(10), align: 'left' });
->>>>>>> 6f63aac163b85de1319a5ce3783e549655660748
 
 
 
