@@ -1,57 +1,159 @@
 'use strict';
 
 const fs = require('fs');
-const { PDFDocument, rgb } = require('pdf-lib');
+const path = require('path');
+const { PDFDocument, rgb, StandardFonts } = require('pdf-lib');
 const fontkit = require('@pdf-lib/fontkit');
 const config = require('../../../config/certificate_print');
 const formatter = require('./CertificatePrintFormatter');
 
-class CertificatePrintError extends Error { constructor(message, code='CERTIFICATE_PRINT_ERROR'){super(message);this.name='CertificatePrintError';this.code=code;} }
-const ink=rgb(0,0,0);
-function filename(value){const clean=formatter.safe(value).replace(/[^a-zA-Z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80);return `certificate-print-${clean||'certificate'}.pdf`;}
-function offset(p){return {x:p.x+config.globalOffset.x,y:p.y+config.globalOffset.y};}
-function width(font,text,size){return font.widthOfTextAtSize(formatter.safe(text),size);}
-function fit(font,text,size,max,min){let actual=size;while(actual>min&&width(font,text,actual)>max)actual=Math.max(min,actual-.25);return {size:actual,width:width(font,text,actual),overflow:width(font,text,actual)>max};}
-function drawText(page,font,text,x,y,size,maxWidth,minSize=size,align='left') { const value=formatter.safe(text);if(!value)return {size,width:0,overflow:false};const fitted=fit(font,value,size,maxWidth||Infinity,minSize);let dx=0;if(align==='center')dx=Math.max(0,(maxWidth-fitted.width)/2);if(align==='right')dx=Math.max(0,maxWidth-fitted.width);page.drawText(value,{...offset({x:x+dx,y}),font,size:fitted.size,color:ink});return fitted; }
-function dotted(page,startX,endX,y){for(let x=startX;x<endX;x+=config.lines.dash+config.lines.gap)page.drawLine({start:offset({x,y}),end:offset({x:Math.min(x+config.lines.dash,endX),y}),thickness:config.lines.thickness,color:ink});}
-function underlined(page,font,text,x,y,w,size,min,align='center'){dotted(page,x,x+w,y-config.lines.underlineOffset);return drawText(page,font,text,x,y,size,w,min,align);}
-function centered(page,font,text,start,end,y,size,min){return drawText(page,font,text,start,y,size,end-start,min,'center');}
+class CertificatePrintError extends Error {
+  constructor(message, code = 'CERTIFICATE_PRINT_ERROR') {
+    super(message); this.name = 'CertificatePrintError'; this.code = code;
+  }
+}
 
-async function embedFonts(doc, registry=config.fonts){doc.registerFontkit(fontkit);const missing=[];for(const [name,file] of Object.entries(registry))if(!fs.existsSync(file)||!fs.statSync(file).isFile())missing.push(name);if(missing.length)throw new CertificatePrintError(`Required certificate print font unavailable: ${missing.join(', ')}`,'MISSING_FONT');const entries=[];try{for(const [name,file] of Object.entries(registry))entries.push([name,await doc.embedFont(await fs.promises.readFile(file),{subset:true})]);}catch(error){throw new CertificatePrintError('A required certificate print font is invalid or cannot be embedded.','INVALID_FONT');}return Object.fromEntries(entries);}
-function calibration(page) {
-  if (!config.calibration.enabled) return;
-  const red = rgb(.85, .1, .1);
-  page.drawRectangle({ x: .5, y: .5, width: config.page.width - 1, height: config.page.height - 1, borderColor: red, borderWidth: .5 });
-  for (let x = 0; x < config.page.width; x += config.calibration.step) {
-    page.drawLine({ start: { x, y: 0 }, end: { x, y: config.page.height }, thickness: .15, color: red });
-    page.drawText(String(x), { x: x + 2, y: 3, size: 5, color: red });
+const BLACK = rgb(0, 0, 0);
+const filename = value => {
+  const clean = formatter.safe(value).replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+  return `certificate-print-${clean || 'certificate'}.pdf`;
+};
+const offset = point => ({ x: point.x + config.globalOffset.x, y: point.y + config.globalOffset.y });
+const fontDisplayPath = file => path.join('public', 'assets', 'fonts', 'certificates', path.basename(file));
+
+function createDrawing(page) {
+  const operations = { text: [], lines: [], warnings: [] };
+  const validatePoint = (field, point) => {
+    const valid = Number.isFinite(point.x) && Number.isFinite(point.y)
+      && point.x >= 0 && point.x <= config.page.width && point.y >= 0 && point.y <= config.page.height;
+    if (!valid) {
+      const message = `${field} resolved outside certificate page at (${point.x}, ${point.y})`;
+      operations.warnings.push(message);
+      if (process.env.NODE_ENV !== 'production') console.warn(`[certificate-print] ${message}`);
+      throw new CertificatePrintError(message, 'INVALID_COORDINATE');
+    }
+  };
+  const text = (font, value, x, y, size, maxWidth = Infinity, minSize = size, align = 'left', field = 'text') => {
+    value = formatter.safeText(value);
+    if (!value) return { size, width: 0, overflow: false };
+    let actual = size;
+    while (actual > minSize && font.widthOfTextAtSize(value, actual) > maxWidth) actual = Math.max(minSize, actual - 0.25);
+    const measured = font.widthOfTextAtSize(value, actual);
+    const dx = align === 'center' ? Math.max(0, (maxWidth - measured) / 2) : align === 'right' ? Math.max(0, maxWidth - measured) : 0;
+    const point = offset({ x: x + dx, y });
+    validatePoint(field, point);
+    validatePoint(`${field} end`, { x: point.x + Math.min(measured, Number.isFinite(maxWidth) ? maxWidth : measured), y: point.y });
+    page.drawText(value, { ...point, font, size: actual, color: BLACK, opacity: 1 });
+    operations.text.push({ field, value, x: point.x, y: point.y, size: actual });
+    return { size: actual, width: measured, overflow: measured > maxWidth };
+  };
+  const line = (start, end, field) => {
+    start = offset(start); end = offset(end);
+    validatePoint(`${field} start`, start); validatePoint(`${field} end`, end);
+    page.drawLine({ start, end, thickness: config.lines.thickness, color: BLACK, opacity: 1,
+      dashArray: [config.lines.dash, config.lines.gap] });
+    operations.lines.push({ field, start, end });
+  };
+  const underline = (font, value, x, y, width, size, minSize, align, field) => {
+    line({ x, y: y - config.lines.underlineOffset }, { x: x + width, y: y - config.lines.underlineOffset }, `${field} guide`);
+    return text(font, value, x, y, size, width, minSize, align, field);
+  };
+  return { operations, text, line, underline };
+}
+
+async function embedFonts(doc, registry = config.fonts) {
+  doc.registerFontkit(fontkit);
+  const fonts = {}; const status = [];
+  for (const [name, file] of Object.entries(registry)) {
+    let stat;
+    try { stat = await fs.promises.stat(file); } catch (_) {
+      throw new CertificatePrintError(`Required certificate print font unavailable: ${name}`, 'MISSING_FONT');
+    }
+    if (!stat.isFile()) throw new CertificatePrintError(`Required certificate print font unavailable: ${name}`, 'MISSING_FONT');
+    try {
+      const bytes = await fs.promises.readFile(file);
+      // Full embedding avoids a browser/PDF-viewer compatibility failure observed with
+      // fontkit's generated subset fonts: valid content streams displayed no glyphs.
+      fonts[name] = await doc.embedFont(bytes, { subset: false });
+      status.push({ name, path: fontDisplayPath(file), bytes: stat.size, embedded: true });
+    } catch (error) {
+      throw new CertificatePrintError(`Required certificate print font could not be embedded: ${name}`, 'INVALID_FONT');
+    }
   }
-  for (let y = 0; y < config.page.height; y += config.calibration.step) {
-    page.drawLine({ start: { x: 0, y }, end: { x: config.page.width, y }, thickness: .15, color: red });
-    page.drawText(String(y), { x: 2, y: y + 2, size: 5, color: red });
+  return { fonts, status };
+}
+
+function drawProof(page, helvetica, drawing, certificateId) {
+  if (process.env.NODE_ENV === 'production' || process.env.CERTIFICATE_PRINT_PROOF !== 'true') return;
+  drawing.text(helvetica, `TEST PRINT ${certificateId}`, 50, config.page.height - 50, 18, Infinity, 18, 'left', 'proof marker');
+  drawing.line({ x: 20, y: 20 }, { x: config.page.width - 20, y: 20 }, 'proof line');
+  for (const [name, x, y] of [['bottom-left', 5, 5], ['bottom-right', config.page.width - 5, 5],
+    ['top-left', 5, config.page.height - 5], ['top-right', config.page.width - 5, config.page.height - 5]]) {
+    drawing.line({ x: x - (x > 10 ? 5 : 0), y }, { x: x + (x > 10 ? 0 : 5), y }, `proof ${name}`);
   }
-  [config.body.line1Y, config.body.line2Y, config.body.line3Y, config.body.line4Y, config.body.line5Y]
-    .forEach(y => page.drawLine({ start: { x: 70, y }, end: { x: 775, y }, thickness: .35, color: red }));
-  page.drawRectangle({ x: config.registration.labelX - 5, y: config.registration.sessionY - 8, width: 260, height: 52, borderColor: red, borderWidth: .35 });
-  page.drawRectangle({ x: 70, y: 78, width: 705, height: 48, borderColor: red, borderWidth: .35 });
 }
 
 class CertificatePrintPdfService {
- static filename=filename;
- static async validateFonts(registry=config.fonts){const doc=await PDFDocument.create();await embedFonts(doc,registry);return true;}
- static async generate(certificate){if(!certificate)throw new CertificatePrintError('Certificate was not found.','NOT_FOUND');const data=formatter.map(certificate);const doc=await PDFDocument.create();const fonts=await embedFonts(doc);const page=doc.addPage([config.page.width,config.page.height]);const s=config.styles,b=config.body,r=config.registration,f=config.footer;
-  // Field and signature guides are vector strokes; no artwork or images are embedded.
-  underlined(page,fonts.calibri_regular,data.registration,r.valueX,r.registrationY,r.valueWidth,s.meta.size,s.meta.minSize,'left');
-  underlined(page,fonts.calibri_regular,data.session,r.valueX,r.sessionY,r.valueWidth,s.meta.size,s.meta.minSize,'left');
-  drawText(page,fonts.calibri_regular,'Registration No.',r.labelX,r.registrationY,s.meta.size,125);drawText(page,fonts.calibri_regular,'Session.',r.labelX,r.sessionY,s.meta.size,125);
-  drawText(page,fonts.canterbury_regular,'This Is To Certify That',b.line1.labelX,b.line1Y,s.static.size);underlined(page,fonts.monotype_corsiva_regular,data.student,b.line1.valueX,b.line1Y,b.line1.valueWidth,s.dynamic.size,s.dynamic.minSize);
-  drawText(page,fonts.canterbury_regular,'Son/Daughter of',b.line2.labelX,b.line2Y,s.static.size);underlined(page,fonts.monotype_corsiva_regular,data.father,b.line2.fatherX,b.line2Y,b.line2.fatherWidth,s.dynamic.size,s.dynamic.minSize);drawText(page,fonts.calibri_bold,'&',b.line2.ampersandX,b.line2Y-1,s.ampersand.size);underlined(page,fonts.monotype_corsiva_regular,data.mother,b.line2.motherX,b.line2Y,b.line2.motherWidth,s.dynamic.size,s.dynamic.minSize);
-  drawText(page,fonts.canterbury_regular,'He/She successfully Completed The',b.line3.labelX,b.line3Y,s.static.size);underlined(page,fonts.monotype_corsiva_regular,data.course,b.line3.valueX,b.line3Y,b.line3.valueWidth,s.dynamic.size,s.dynamic.minSize);
-  drawText(page,fonts.canterbury_regular,'Examination Held in the Month of',b.line4.labelX,b.line4Y,s.static.size);underlined(page,fonts.certificate_regular,data.exam,b.line4.examX,b.line4Y,b.line4.examWidth,s.exam.size,s.exam.minSize);drawText(page,fonts.canterbury_regular,'He/She Secured Grade',b.line4.gradeLabelX,b.line4Y,s.static.size);underlined(page,fonts.monotype_corsiva_regular,data.grade,b.line4.gradeX,b.line4Y,b.line4.gradeWidth,s.dynamic.size,s.dynamic.minSize);
-  drawText(page,fonts.canterbury_regular,'His/Her',b.line5.hisX,b.line5Y,s.static.size);drawText(page,fonts.canterbury_regular,'C.G.P.A',b.line5.cgpaLabelX,b.line5Y,s.static.size);underlined(page,fonts.monotype_corsiva_regular,data.cgpa,b.line5.cgpaX,b.line5Y,b.line5.cgpaWidth,s.dynamic.size,s.dynamic.minSize);drawText(page,fonts.canterbury_regular,'on a scale of 4.00 .',b.line5.scaleX,b.line5Y,s.static.size);
-  drawText(page,fonts.calibri_regular,`Date of Publication of Result: ${data.publicationDate}${data.publicationDate?'.':''}`,f.publicationX,f.publicationY,s.footer.size);drawText(page,fonts.calibri_regular,`Date of Issue: ${data.issueDate}${data.issueDate?'.':''}`,f.issueX,f.issueY,s.footer.size);
-  dotted(page,f.comparedLine.startX,f.comparedLine.endX,f.comparedLine.y);dotted(page,f.controllerLine.startX,f.controllerLine.endX,f.controllerLine.y);centered(page,fonts.calibri_italic,'Compared by',f.comparedLine.startX,f.comparedLine.endX,f.comparedCaptionY,s.signature.size,s.signature.minSize);centered(page,fonts.calibri_italic,'Deputy / Controller of Examinations',f.controllerLine.startX,f.controllerLine.endX,f.controllerCaptionY,s.signature.size,s.signature.minSize);
-  calibration(page);return {bytes:Buffer.from(await doc.save({useObjectStreams:false})),filename:filename(data.serial||certificate.id),data};
- }
+  static filename = filename;
+  static async validateFonts(registry = config.fonts) { const doc = await PDFDocument.create(); await embedFonts(doc, registry); return true; }
+  static async generate(certificate) {
+    if (!certificate) throw new CertificatePrintError('Certificate was not found.', 'NOT_FOUND');
+    const data = formatter.map(certificate);
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([config.page.width, config.page.height]);
+    const helvetica = await doc.embedFont(StandardFonts.Helvetica);
+    const embedded = await embedFonts(doc);
+    const fonts = embedded.fonts; const drawing = createDrawing(page);
+    const s = config.styles, b = config.body, r = config.registration, f = config.footer;
+
+    // Guides are independent of nullable data, followed by static and dynamic text.
+    drawing.underline(fonts.calibri_regular, data.registration, r.valueX, r.registrationY, r.valueWidth, s.meta.size, s.meta.minSize, 'left', 'registration value');
+    drawing.underline(fonts.calibri_regular, data.session, r.valueX, r.sessionY, r.valueWidth, s.meta.size, s.meta.minSize, 'left', 'session value');
+    drawing.text(fonts.calibri_regular, 'Registration No.', r.labelX, r.registrationY, s.meta.size, 125, s.meta.size, 'left', 'registration label');
+    drawing.text(fonts.calibri_regular, 'Session.', r.labelX, r.sessionY, s.meta.size, 125, s.meta.size, 'left', 'session label');
+    drawing.text(fonts.canterbury_regular, 'This Is To Certify That', b.line1.labelX, b.line1Y, s.static.size, Infinity, s.static.size, 'left', 'certify label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.student, b.line1.valueX, b.line1Y, b.line1.valueWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'student');
+    drawing.text(fonts.canterbury_regular, 'Son/Daughter of', b.line2.labelX, b.line2Y, s.static.size, Infinity, s.static.size, 'left', 'parent label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.father, b.line2.fatherX, b.line2Y, b.line2.fatherWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'father');
+    drawing.text(fonts.calibri_bold, '&', b.line2.ampersandX, b.line2Y - 1, s.ampersand.size, Infinity, s.ampersand.size, 'left', 'ampersand');
+    drawing.underline(fonts.monotype_corsiva_regular, data.mother, b.line2.motherX, b.line2Y, b.line2.motherWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'mother');
+    drawing.text(fonts.canterbury_regular, 'He/She successfully Completed The', b.line3.labelX, b.line3Y, s.static.size, Infinity, s.static.size, 'left', 'course label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.course, b.line3.valueX, b.line3Y, b.line3.valueWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'course');
+    drawing.text(fonts.canterbury_regular, 'Examination Held in the Month of', b.line4.labelX, b.line4Y, s.static.size, Infinity, s.static.size, 'left', 'exam label');
+    drawing.underline(fonts.certificate_regular, data.exam, b.line4.examX, b.line4Y, b.line4.examWidth, s.exam.size, s.exam.minSize, 'center', 'exam');
+    drawing.text(fonts.canterbury_regular, 'He/She Secured Grade', b.line4.gradeLabelX, b.line4Y, s.static.size, Infinity, s.static.size, 'left', 'grade label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.grade, b.line4.gradeX, b.line4Y, b.line4.gradeWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'grade');
+    drawing.text(fonts.canterbury_regular, 'His/Her', b.line5.hisX, b.line5Y, s.static.size, Infinity, s.static.size, 'left', 'pronoun label');
+    drawing.text(fonts.canterbury_regular, 'C.G.P.A', b.line5.cgpaLabelX, b.line5Y, s.static.size, Infinity, s.static.size, 'left', 'cgpa label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.cgpa, b.line5.cgpaX, b.line5Y, b.line5.cgpaWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'cgpa');
+    drawing.text(fonts.canterbury_regular, 'on a scale of 4.00 .', b.line5.scaleX, b.line5Y, s.static.size, Infinity, s.static.size, 'left', 'scale label');
+    drawing.text(fonts.calibri_regular, `Date of Publication of Result: ${data.publicationDate}${data.publicationDate ? '.' : ''}`, f.publicationX, f.publicationY, s.footer.size, Infinity, s.footer.size, 'left', 'publication date');
+    drawing.text(fonts.calibri_regular, `Date of Issue: ${data.issueDate}${data.issueDate ? '.' : ''}`, f.issueX, f.issueY, s.footer.size, Infinity, s.footer.size, 'left', 'issue date');
+    drawing.line({ x: f.comparedLine.startX, y: f.comparedLine.y }, { x: f.comparedLine.endX, y: f.comparedLine.y }, 'compared signature guide');
+    drawing.line({ x: f.controllerLine.startX, y: f.controllerLine.y }, { x: f.controllerLine.endX, y: f.controllerLine.y }, 'controller signature guide');
+    drawing.text(fonts.calibri_italic, 'Compared by', f.comparedLine.startX, f.comparedCaptionY, s.signature.size, f.comparedLine.endX - f.comparedLine.startX, s.signature.minSize, 'center', 'compared caption');
+    drawing.text(fonts.calibri_italic, 'Deputy / Controller of Examinations', f.controllerLine.startX, f.controllerCaptionY, s.signature.size, f.controllerLine.endX - f.controllerLine.startX, s.signature.minSize, 'center', 'controller caption');
+    drawProof(page, helvetica, drawing, certificate.id);
+
+    if (drawing.operations.text.length === 0) throw new CertificatePrintError('Certificate print generation produced zero text draw operations.', 'EMPTY_PDF');
+    if (drawing.operations.lines.length === 0) throw new CertificatePrintError('Certificate print generation produced zero line draw operations.', 'EMPTY_PDF');
+    const bytes = Buffer.from(await doc.save({ useObjectStreams: false }));
+    if (bytes.length < 1000) throw new CertificatePrintError('Certificate print generation produced an unexpectedly small PDF.', 'EMPTY_PDF');
+    const diagnostics = { page: { ...config.page }, globalOffset: { ...config.globalOffset }, ink: { r: 0, g: 0, b: 0, opacity: 1 }, fonts: embedded.status,
+      textDrawCount: drawing.operations.text.length, lineDrawCount: drawing.operations.lines.length,
+      coordinates: drawing.operations, pdfByteLength: bytes.length };
+    if (Number(certificate.id) === 11031 && process.env.CERTIFICATE_PRINT_DEBUG === 'true') {
+      console.debug('[certificate-print] diagnostic', { certificateId: certificate.id, serialNumber: data.serial,
+        studentName: data.student, fatherName: data.father, motherName: data.mother, courseTitle: data.course,
+        session: data.session, registrationNumber: data.registration, examMonth: certificate.exam_month,
+        examYear: certificate.exam_year, result: certificate.result, cgpa: data.cgpa,
+        publicationDate: data.publicationDate, issueDate: data.issueDate, ...diagnostics });
+    }
+    return { bytes, filename: filename(data.serial || certificate.id), data, diagnostics };
+  }
 }
-CertificatePrintPdfService.Error=CertificatePrintError;CertificatePrintPdfService.config=config;CertificatePrintPdfService.formatter=formatter;module.exports=CertificatePrintPdfService;
+
+CertificatePrintPdfService.Error = CertificatePrintError;
+CertificatePrintPdfService.config = config;
+CertificatePrintPdfService.formatter = formatter;
+module.exports = CertificatePrintPdfService;
