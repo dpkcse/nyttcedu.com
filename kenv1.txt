@@ -1,0 +1,11 @@
+#DATABASE  = bttcguue_nyttc_edu_db
+DATABASE  = nyttc_edu_from_dipokda_certificate
+DB_HOST   = localhost
+DB_USER   = root
+DB_PASS   =
+PORT      = 3306
+
+#DATABASE  = "nyttbbqm_nyttc_edu"
+#DB_HOST   = "server305.web-hosting.com"
+#DB_USER   = "nyttbbqm_kallol_db_user"
+#DB_PASS   = "qwertyuiopzxcvbnm"

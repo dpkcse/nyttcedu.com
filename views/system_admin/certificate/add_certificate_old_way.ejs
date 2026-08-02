@@ -1,0 +1,233 @@
+<%- include('../system_layouts/s_head') %>
+
+<div class="container-fluid">
+  <%- include('../system_layouts/s_breadcumb') %>
+  <div class="row">
+    <div class="col-xl-12">
+      <div class="card">
+          <div class="card-body">
+							<h4 class="card-title">Add New - Certifate Info || As old way</h4>
+							<% if(sucMsg != ''){ %>
+								<div class="alert alert-success alert-dismissable">
+										<button aria-hidden="true" class="close" data-dismiss="alert" type="button">×</button>
+										<%= sucMsg %>
+								</div>
+							<% } %>
+							<% if(errMsg != ''){ %>
+								<div class="alert alert-danger alert-dismissable">
+										<button aria-hidden="true" class="close" data-dismiss="alert" type="button">×</button>
+										<%= errMsg %>
+								</div>
+							<% } %>
+              <!-- <p class="card-title-desc">Provide valuable, actionable feedback to your users with HTML5 form validation–available in all our supported browsers.</p> -->
+              <form method="post" action="/certificate/add-certificate-old-way" autocomplete="off">
+                <div class="row">
+									<div class="col-md-3">
+											<div class="form-group">
+													<label for="serial_no">Serial No <span class="mendatory">*</span></label>
+													<input type="text" name="serial_no" class="form-control" id="serial_no" placeholder="Serial No" value="20262626" required="" onkeypress="return (event.charCode >= 48 && event.charCode <= 57) ||  event.charCode == 45 || (event.charCode >= 65 && event.charCode <= 90)">
+											</div>
+									</div>
+									<div class="col-md-3">
+										<div class="form-group">
+											<label for="name">Student's Name <span class="mendatory">*</span></label>
+											<input type="text" name="name" class="form-control" id="name" placeholder="Students's Name" value="Kallol Roy" required="">
+										</div>
+									</div>
+									<div class="col-md-3">
+											<div class="form-group">
+													<label for="fathers_name">Father's Name <span class="mendatory">*</span></label>
+													<input type="text" name="fathers_name" class="form-control" id="fathers_name" placeholder="Father's Name" value="Dulal Roy" required="">
+											</div>
+									</div>
+									<div class="col-md-3">
+										<div class="form-group">
+											<label for="mothers_name">Mother's Name <span class="mendatory">*</span></label>
+											<input type="text" name="mothers_name" class="form-control" id="mothers_name" placeholder="Mother's Name" value="Suniti Rani Roy" required="">
+										</div>
+									</div>
+                    
+                    
+										<div class="col-md-2">
+											<div class="form-group">
+												<label for="session">Session <span class="mendatory">*</span></label>
+												<input type="text" name="session" class="form-control" id="session" placeholder="Session" value="Jan to Mar 2026" required="">
+											</div>
+										</div>
+										<div class="col-md-5">
+											<div class="form-group">
+												<label for="course_title">Course Title <span class="mendatory">*</span></label>
+												<input type="text" name="course_title" class="form-control" id="course_title" placeholder="Course Title" value="Course Title" required="">
+											</div>
+										</div>
+										<div class="col-md-2">
+											<div class="form-group">
+												<label for="passing_year">Passing Year <span class="mendatory">*</span></label>
+												<input type="text" name="passing_year" class="form-control" id="passing_year" placeholder="Passing Year" value="2026" required="" onkeypress="return event.charCode >= 48 && event.charCode <= 57">
+											</div>
+										</div>
+										<div class="col-md-1">
+											<div class="form-group">
+													<label for="cgpa">CGPA <span class="mendatory">*</span></label>
+													<input type="text" name="cgpa" class="form-control" id="cgpa" placeholder="4.00" value="4.00" required="" onkeypress="">                            
+											</div>
+										</div>
+										<div class="col-md-2">
+											<div class="form-group">
+												<label for="result">Result Grade<span class="mendatory">*</span></label>
+												<!-- <input type="text" name="result" class="form-control" id="result" placeholder="Result" value="" required=""> -->
+												<select name="result" id="result" class="form-control" required="">
+													<option value="">Select one...</option>
+													<option value="A+" selected>A+ (80-100) = 4.00</option>
+													<option value="A">A (70-79) = 3.50</option>
+													<option value="A-">A- (60-69) = 3.00</option>
+													<option value="B">B (50-59) = 2.50</option>
+													<option value="C">C (40-49) = 2.00</option>
+													<option value="F">F (00-39) = 0.00</option>
+												</select>
+											</div>
+										</div>
+										
+                </div>
+								<hr>
+								<div class="row">
+										<div class="col-md-2">
+											<div class="form-group">
+													<label for="serial_no">Registration No <span class="mendatory">*</span></label>
+													<input type="text" name="reg_no" class="form-control" id="reg_no" placeholder="Registration No" value="50188/547845" required="" onkeypress="">                            
+											</div>
+										</div>
+										<div class="col-md-2">
+											<div class="form-group">
+													<label for="exam_month">Exam Month <span class="mendatory">*</span></label>													
+													<select name="exam_month" id="exam_month" class="form-control" required>
+															<option value="">Select one...</option>
+															<option value="January" selected>January</option>
+															<option value="February">February</option>
+															<option value="March">March</option>
+															<option value="April">April</option>
+															<option value="May">May</option>
+															<option value="June">June</option>
+															<option value="July">July</option>
+															<option value="August">August</option>
+															<option value="September">September</option>
+															<option value="October">October</option>
+															<option value="November">November</option>
+															<option value="December">December</option>
+													</select>
+											</div>
+										</div>
+										<div class="col-md-2">
+											<div class="form-group">
+													<label for="exam_year">Exam Year  <span class="mendatory">*</span></label>
+													<input type="text" name="exam_year" class="form-control" id="exam_year" placeholder="Exam Year" value="50188/547845" required="" onkeypress="">                            
+											</div>
+										</div>
+										<div class="col-md-2">
+											<div class="form-group">
+													<label for="result_publish_date">Result Publish Date <span class="mendatory">*</span></label>
+													<!-- <input type="text" name="result_publish_date" class="form-control" id="result_publish_date" placeholder="Jan 10, 2026" value="Jan 26, 2026" required="July 16, 2026" onkeypress="">                             -->
+													<input class="form-control" name="result_publish_date" type="date" value="" id="result_publish_date" required>
+											</div>
+										</div>
+										<div class="col-md-2">
+											<div class="form-group">
+													<label for="issue_date">Issue Date <span class="mendatory">*</span></label>
+													<!-- <input type="text" name="issue_date" class="form-control" id="issue_date" placeholder="Jan 10, 2026" value="Jan 26, 2026" required="" onkeypress="">                             -->
+													<input class="form-control" name="issue_date" type="date" value="" id="issue_date" required>
+											</div>
+										</div>
+										<div class="col-md-2">
+											<div class="form-group">
+													<label for="received_date">Received Date</label>
+													<!-- <input type="text" name="received_date" class="form-control" id="received_date" placeholder="Jan 10, 2026" value="Jan 28, 2026" onkeypress="">                             -->
+													<input class="form-control" name="received_date" type="date" value="" id="received_date">
+											</div>
+										</div>
+								</div>
+								<div class="form-group row">
+									<label for="comments" class="col-md-2 col-form-label">Comments</label>
+									<div class="col-md-10">
+											<input class="form-control" type="text" placeholder="Your comments..." maxlength="300" name="comments" id="comments">
+									</div>
+								</div>
+                <br>
+                <div class="text-center">
+										<button class="btn btn-primary certificateOldBtn" type="submit" name="saveUpdate" id="courseCertificateBtn">Save Certificate</button>
+										<button class="btn btn-danger certificateOldBtn" type="reset" id="resetBtn">Reset</button>
+                </div>
+						</form>
+						<!-- <form action="/certificate" method="post">
+							<button class="btn btn-primary certificateOldBtn" type="submit" name="name" id="courseCertificateBtn" value="ReSave">ReSave</button>
+						</form> -->
+          </div>
+      </div>
+    </div>
+	</div>
+	
+	<div class="row">
+		<div class="col-12">
+			<div class="card">
+				<div class="card-body">
+					<h4 class="card-title">Last 50 Certificate Lists</h4>
+					<p class="card-title-desc">
+						In here, showing last 50 issued certificate lists.
+					</p>	
+					<table id="datatable-buttons" class="table table-striped table-bordered dt-responsive nowrap" style="border-collapse: collapse; border-spacing: 0; width: 100%;">
+						<thead>
+							<tr>
+								<th>Sl</th>
+								<th>Serial</th>
+								<th>Student Name</th>
+								<th>Fathers Name</th>
+								<th>Mothers Name</th>
+								<th>Course Title</th>
+								<th>Session</th>
+								<th>Passing Year</th>
+								<th>Result</th>
+								<th>Registration No</th>
+								<th>Exam Month</th>
+								<th>CGPA</th>
+								<th>Result Publish Date</th>
+								<th>Issue Date</th>
+								<th>Receive Date</th>
+								<!-- <th>Action</th> -->
+							</tr>
+						</thead>
+						<tbody>
+							<% _.each(old_certificates, function(v, k) { %>
+								<tr>
+									<td><%= (k+1) %></td>
+									<td><%= v.serial_no %></td>
+									<td><%= v.s_name %></td>
+									<td><%= v.f_name %></td>
+									<td><%= v.m_name %></td>
+									<td><%= v.course_title %></td>
+									<td><%= v.session %></td>
+									<td><%= v.passing_year %></td>
+									<td><%= v.result %></td>
+
+									<td><%= v.reg_no %></td>
+									<td><%= v.exam_month %></td>
+									<td><%= v.exam_year %></td>
+									<td><%= v.cgpa %></td>
+									<td><%= moment(v.result_publish_date).format('LLLL') %></td>
+									<td><%= moment(v.issue_date).format('LLLL') %></td>
+									<td><%= moment(v.received_date).format('LLLL') %></td>
+									<!-- <td></td> -->
+								</tr>
+							<% }); %>
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+	</div>
+	
+
+</div>
+<script>
+	document.getElementById('issue_date').value = new Date().toISOString().split('T')[0];
+	document.getElementById("exam_year").value = new Date().getFullYear();
+</script>
+<%- include('../system_layouts/s_foot') %>
