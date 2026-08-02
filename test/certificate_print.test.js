@@ -5,6 +5,7 @@ const fs = require('fs');
 const Service = require('../services/SystemAdmin/Certificate/CertificatePrintPdfService');
 const formatter = require('../services/SystemAdmin/Certificate/CertificatePrintFormatter');
 const config = require('../config/certificate_print');
+const { PDFDocument } = require('pdf-lib');
 
 const sample = { id:7, serial_no:'50188/256517', reg_no:'50188/256517', session:'July 2023 to Dec 2025', s_name:'Mohsina Akter Rukshat', f_name:'Mohsin', m_name:'Mst. Robena Akter Ria', course_title:'Diploma in Information Technology', course_duration:'2.5 Years', exam_month:'Dec', exam_year:'2025', result:'A', cgpa:'3.58', result_publish_date:'2026-01-23', issue_date:'2026-02-09', is_approved:1, is_received:0, certificate_pdf_path:'/old.pdf' };
 
@@ -40,6 +41,30 @@ test('text-only PDF has no image object and retains blank missing fields', async
   assert.equal(output.data.registration, '');
   assert.equal(output.data.cgpa, '');
   assert.equal(output.data.publicationDate, '');
+  assert.ok(output.bytes.length > 100000, 'fully embedded fonts should produce a non-trivial PDF');
+  assert.equal((await PDFDocument.load(output.bytes)).getPageCount(), 1);
+  assert.ok(output.diagnostics.textDrawCount > 10);
+  assert.ok(output.diagnostics.lineDrawCount > 5);
+  for (const operation of [...output.diagnostics.coordinates.text, ...output.diagnostics.coordinates.lines]) {
+    const points = operation.start ? [operation.start, operation.end] : [operation];
+    for (const point of points) {
+      assert.ok(point.x >= 0 && point.x <= config.page.width, `${operation.field} x is on-page`);
+      assert.ok(point.y >= 0 && point.y <= config.page.height, `${operation.field} y is on-page`);
+    }
+  }
+});
+test('static labels and guides render when every optional value is null', async () => {
+  const output = await Service.generate({ ...sample, reg_no:null, exam_month:null, exam_year:null,
+    session:null, passing_year:null, cgpa:null, result_publish_date:null });
+  const drawn = output.diagnostics.coordinates.text.map(operation => operation.value);
+  for (const label of ['Registration No.', 'This Is To Certify That', 'C.G.P.A', 'Compared by',
+    'Deputy / Controller of Examinations']) assert.ok(drawn.includes(label));
+  assert.ok(output.diagnostics.coordinates.lines.some(operation => operation.field === 'registration value guide'));
+});
+test('production PDF uses opaque black drawing operations and contains no proof marker', async () => {
+  const output = await Service.generate(sample);
+  assert.equal(output.diagnostics.coordinates.text.some(operation => operation.value.includes('TEST PRINT')), false);
+  assert.deepEqual(output.diagnostics.ink, { r:0, g:0, b:0, opacity:1 });
 });
 test('long fields fit independently without wrapping or extra pages', async () => {
   const output = await Service.generate({ ...sample, s_name:'A Very Long Student Name '.repeat(12), course_title:'Extremely Long Course '.repeat(15) });
