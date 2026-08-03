@@ -66,10 +66,14 @@ async function embedFonts(doc, registry = config.fonts) {
   const fonts = {}; const status = [];
   for (const [name, file] of Object.entries(registry)) {
     let stat;
-    try { stat = await fs.promises.stat(file); } catch (_) {
+    try { stat = await fs.promises.stat(file); } catch (error) {
+      console.error(`[certificate-print] font validation failed at ${file}: ${error.message}`);
       throw new CertificatePrintError(`Required certificate print font unavailable: ${name}`, 'MISSING_FONT');
     }
-    if (!stat.isFile()) throw new CertificatePrintError(`Required certificate print font unavailable: ${name}`, 'MISSING_FONT');
+    if (!stat.isFile() || stat.size <= 0) {
+      console.error(`[certificate-print] font validation failed at ${file}: file is missing or empty`);
+      throw new CertificatePrintError(`Required certificate print font unavailable: ${name}`, 'MISSING_FONT');
+    }
     try {
       const bytes = await fs.promises.readFile(file);
       // Full embedding avoids a browser/PDF-viewer compatibility failure observed with
@@ -77,6 +81,7 @@ async function embedFonts(doc, registry = config.fonts) {
       fonts[name] = await doc.embedFont(bytes, { subset: false });
       status.push({ name, path: fontDisplayPath(file), bytes: stat.size, embedded: true });
     } catch (error) {
+      console.error(`[certificate-print] font embedding failed at ${file}: ${error.message}`);
       throw new CertificatePrintError(`Required certificate print font could not be embedded: ${name}`, 'INVALID_FONT');
     }
   }
@@ -137,7 +142,7 @@ class CertificatePrintPdfService {
 
     if (drawing.operations.text.length === 0) throw new CertificatePrintError('Certificate print generation produced zero text draw operations.', 'EMPTY_PDF');
     if (drawing.operations.lines.length === 0) throw new CertificatePrintError('Certificate print generation produced zero line draw operations.', 'EMPTY_PDF');
-    const bytes = Buffer.from(await doc.save({ useObjectStreams: false }));
+    const bytes = await doc.save({ useObjectStreams: false });
     if (bytes.length < 1000) throw new CertificatePrintError('Certificate print generation produced an unexpectedly small PDF.', 'EMPTY_PDF');
     const diagnostics = { page: { ...config.page }, globalOffset: { ...config.globalOffset }, ink: { r: 0, g: 0, b: 0, opacity: 1 }, fonts: embedded.status,
       textDrawCount: drawing.operations.text.length, lineDrawCount: drawing.operations.lines.length,
