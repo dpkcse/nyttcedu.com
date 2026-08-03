@@ -1,6 +1,17 @@
 var _ = require("lodash");
 const admin_certificate = {};
 
+// Read-only source for the hard-copy print layer. Keep this query independent of
+// generation/approval state so printing can never mutate certificate workflow data.
+admin_certificate.GetCertificateForPrintModel = async function GetCertificateForPrintModel(certificate_id) {
+  return new Promise((resolve, reject) => {
+    db.query('SELECT * FROM new_old_nyttc_certificates WHERE id = ? LIMIT 1', [certificate_id], function(error, result) {
+      if (error) reject({ status: false, err: error });
+      else resolve({ status: true, result: result });
+    });
+  });
+};
+
 admin_certificate.GetSomeOldCerticatesModel = async function GetSomeOldCerticatesModel(lastSaveLimit){
   return new Promise((resolve,reject)=>{
     // db.query('SELECT * FROM old_bttc_certificates ORDER BY SerialNO DESC LIMIT 50', function(error, result, fields) {            

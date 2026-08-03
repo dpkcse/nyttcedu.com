@@ -9,7 +9,7 @@ const numberFromEnv = (name) => {
 
 // PDF coordinates are points (72 points = 1 inch), measured from the bottom-left.
 module.exports = Object.freeze({
-  page: { width: 841.89, height: 595.28, orientation: 'landscape', physical: '297 x 210 mm' },
+  page: { width: 842, height: 595, orientation: 'landscape', physical: 'approximately A4 landscape' },
   globalOffset: { x: numberFromEnv('CERTIFICATE_PRINT_OFFSET_X'), y: numberFromEnv('CERTIFICATE_PRINT_OFFSET_Y') },
   calibration: { enabled: process.env.NODE_ENV !== 'production' && process.env.CERTIFICATE_PRINT_CALIBRATION === 'true', step: 36 },
   fonts: {
@@ -27,7 +27,15 @@ module.exports = Object.freeze({
     ampersand: { font: 'calibri_bold', size: 22 },
   },
   lines: { thickness: 0.55, dash: 2.1, gap: 2.4, underlineOffset: 4.5 },
-  registration: { labelX: 520, valueX: 650, valueWidth: 120, registrationY: 421, sessionY: 397 },
+  registrationSessionBlock: {
+    labelX: 520,
+    row1Y: 421,
+    row2Y: 397,
+    valueLineStartX: 632,
+    valueLineEndX: 780,
+    valueTextInset: 6,
+    labelToLineGap: 7,
+  },
   body: {
     line1Y: 324, line2Y: 286.5, line3Y: 249, line4Y: 211.5, line5Y: 174,
     line1: { labelX: 115, valueX: 315, valueWidth: 450 },

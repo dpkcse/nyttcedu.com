@@ -8,6 +8,11 @@ class AdminCertificateService {
       this.AC_MODELS = adminCertiModels;
       this.COMMON_MODELS = commonModels;
     }
+
+    async GetCertificateForPrintService(certificateId) {
+      const found = await this.AC_MODELS.GetCertificateForPrintModel(certificateId);
+      return found.status && found.result.length === 1 ? found.result[0] : null;
+    }
     
     async GetSomeOldCertificateService(lastSaveLimit) {
       try {
