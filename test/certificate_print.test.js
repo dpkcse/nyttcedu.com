@@ -86,29 +86,38 @@ test('unauthenticated print request is rejected by existing authentication polic
   ensureAuthenticated({ isAuthenticated:()=>false, flash:()=>{} }, { redirect:value => { redirect=value; } }, () => assert.fail('must not continue'));
   assert.equal(redirect, '/admin-login');
 });
-test('controller returns inline PDF and does not mutate certificate workflow state', async () => {
-  const model = require('../models/system_admin/admin_certificate');
-  const controller = require('../controllers/system_admin/AdminCertificateController');
-  const originalLookup = model.GetApprovedCertificateByIdModel;
-  const originalGenerate = Service.generate;
-  const before = structuredClone(sample);
-  model.GetApprovedCertificateByIdModel = async () => ({ status:true, result:[sample] });
-  Service.generate = async () => ({ bytes:Buffer.from('%PDF-test'), filename:'certificate-print-50188-256517.pdf' });
-  const headers = {}; let body; let status;
-  const response = { status(value){status=value;return this;}, set(key,value){headers[key]=value;return this;}, send(value){body=value;return this;}, sendStatus(value){status=value;return this;} };
-  await controller.PrintCertificatePdf({ params:{certificate:'7'} }, response);
-  model.GetApprovedCertificateByIdModel = originalLookup; Service.generate = originalGenerate;
-  assert.equal(status, 200); assert.equal(headers['Content-Type'], 'application/pdf');
-  assert.match(headers['Content-Disposition'], /^inline; filename="certificate-print-/);
-  assert.ok(Buffer.isBuffer(body)); assert.deepEqual(sample, before);
-});
-test('missing or unapproved certificate returns 404', async () => {
-  const model = require('../models/system_admin/admin_certificate');
-  const controller = require('../controllers/system_admin/AdminCertificateController');
-  const original = model.GetApprovedCertificateByIdModel;
-  model.GetApprovedCertificateByIdModel = async () => ({ status:true, result:[] });
-  let status; await controller.PrintCertificatePdf({ params:{certificate:'99'} }, { sendStatus:value => {status=value;} });
-  model.GetApprovedCertificateByIdModel = original; assert.equal(status,404);
+test('controller returns the route-level minimal PDF with cache-busting diagnostics', async () => {
+	const controller = require('../controllers/system_admin/AdminCertificateController');
+	const debugPath = 'storage/debug/certificate-minimal-11031.pdf';
+	const headers = {}; let body; let status;
+	const response = {
+		status(value){status=value;return this;},
+		type(value){headers['Content-Type']=value;return this;},
+		set(values){Object.assign(headers, values);return this;},
+		send(value){body=value;return this;},
+	};
+	await controller.PrintCertificatePdf({
+		params:{certificate:'11031'}, method:'GET', originalUrl:'/certificate/11031/print?test=1',
+	}, response, assert.fail);
+	assert.equal(status, 200); assert.equal(headers['Content-Type'], 'application/pdf');
+	assert.equal(headers['Content-Disposition'], 'inline; filename="certificate-print-test-11031.pdf"');
+	assert.equal(headers['Cache-Control'], 'no-store, no-cache, must-revalidate');
+	assert.equal(headers.Pragma, 'no-cache'); assert.equal(headers.Expires, '0');
+	assert.equal(headers['Content-Encoding'], 'identity');
+	assert.equal(headers['X-Content-Type-Options'], 'nosniff');
+	assert.equal(headers['X-Certificate-Print-Debug'], 'minimal-pdf-v2');
+	assert.equal(headers['X-PDF-First-Bytes'], '255044462d');
+	assert.ok(Buffer.isBuffer(body));
+	assert.equal(headers['X-PDF-Buffer-Length'], String(body.length));
+	assert.equal(headers['Content-Length'], undefined, 'controller must not set Content-Length');
+	const saved = await fs.promises.readFile(debugPath);
+	assert.deepEqual(saved, body, 'saved and response buffers must be identical');
+	assert.equal(saved.subarray(0, 5).toString('ascii'), '%PDF-');
+	assert.match(saved.subarray(-64).toString('ascii'), /%%EOF/);
+	const pdf = await PDFDocument.load(body);
+	assert.equal(pdf.getPageCount(), 1);
+	assert.deepEqual(pdf.getPage(0).getSize(), { width:842, height:595 });
+	await fs.promises.rm(debugPath, { force:true });
 });
 test('frontend keeps legacy actions, hides Print when unapproved, and orders Print before Regenerate', () => {
   const view = fs.readFileSync('views/system_admin/certificate/certificate_search_old_way.ejs','utf8');

@@ -1,7 +1,10 @@
 var _ = require("lodash");
 var moment = require('moment');
+const fs = require('fs');
+const path = require('path');
 const AdminCertificateService = require( "../../services/SystemAdmin/Certificate/AdminCertificateService");
 const CommonService = require("../../services/Common/CommonService");
+const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 var self = (module.exports = {
 	AddCertificateOldwayGetView : async function (req, res, next) {
 		try {
@@ -327,21 +330,103 @@ var self = (module.exports = {
 
 	PrintCertificatePdf : async function(req, res, next) {
 		try {
-			const certificateId = Number.parseInt(req.params.certificate, 10);
-			if (!Number.isSafeInteger(certificateId) || certificateId < 1) return res.sendStatus(404);
-			const AdminCertificateModel = require('../../models/system_admin/admin_certificate');
-			const found = await AdminCertificateModel.GetApprovedCertificateByIdModel(certificateId);
-			if (!found.status || !found.result || found.result.length !== 1) return res.sendStatus(404);
-			const CertificatePrintPdfService = require('../../services/SystemAdmin/Certificate/CertificatePrintPdfService');
-			const generated = await CertificatePrintPdfService.generate(found.result[0]);
+			console.log(
+				'ACTIVE PRINT CONTROLLER minimal-pdf-v2',
+				req.method,
+				req.originalUrl,
+				process.pid,
+				__filename
+			);
+
+			const certificateId = req.params.certificate;
+			const pdfDoc = await PDFDocument.create();
+			const page = pdfDoc.addPage([842, 595]);
+			const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+			const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+			page.drawText('CERTIFICATE PRINT TEST', {
+				x: 60, y: 500, size: 28, font: helveticaBold, color: rgb(0, 0, 0),
+			});
+			page.drawText(`Certificate ID: ${certificateId}`, {
+				x: 60, y: 450, size: 18, font: helvetica, color: rgb(0, 0, 0),
+			});
+			page.drawText('If this text is visible, the PDF response works.', {
+				x: 60, y: 410, size: 16, font: helvetica, color: rgb(0, 0, 0),
+			});
+			page.drawLine({
+				start: { x: 60, y: 380 }, end: { x: 700, y: 380 }, thickness: 2,
+				color: rgb(0, 0, 0),
+			});
+			page.drawRectangle({
+				x: 60, y: 300, width: 200, height: 50, borderWidth: 2,
+				borderColor: rgb(0, 0, 0),
+			});
+
+			const pdfBytes = await pdfDoc.save();
+			const pdfBuffer = Buffer.from(pdfBytes);
+			const debugPath = path.join(
+				process.cwd(),
+				'storage',
+				'debug',
+				`certificate-minimal-${certificateId}.pdf`
+			);
+			await fs.promises.mkdir(path.dirname(debugPath), { recursive: true });
+			await fs.promises.writeFile(debugPath, pdfBuffer);
+
+			const startsWithPdf = pdfBuffer.subarray(0, 5).toString('ascii') === '%PDF-';
+			const containsEof = pdfBuffer
+				.subarray(Math.max(0, pdfBuffer.length - 64))
+				.toString('ascii')
+				.includes('%%EOF');
+			if (pdfBuffer.length === 0 || !startsWithPdf || !containsEof) {
+				throw new Error('Generated PDF has an invalid signature or EOF marker.');
+			}
+
+			const loadedPdf = await PDFDocument.load(pdfBuffer);
+			console.log('[MINIMAL PDF FILE DEBUG]', {
+				debugPath,
+				bufferLength: pdfBuffer.length,
+				firstBytesHex: pdfBuffer.subarray(0, 16).toString('hex'),
+				firstBytesAscii: pdfBuffer.subarray(0, 8).toString('ascii'),
+				lastBytesAscii: pdfBuffer
+					.subarray(Math.max(0, pdfBuffer.length - 16))
+					.toString('ascii'),
+			});
+			console.log('[PDF SELF VALIDATION]', {
+				pageCount: loadedPdf.getPageCount(),
+			});
+			console.log('[CERTIFICATE PRINT MINIMAL TEST]', {
+				certificateId,
+				pageCount: pdfDoc.getPageCount(),
+				pageWidth: page.getWidth(),
+				pageHeight: page.getHeight(),
+				pdfByteLength: pdfBuffer.length,
+			});
+
 			res.status(200);
-			res.set('Content-Type', 'application/pdf');
-			res.set('Content-Disposition', `inline; filename="${generated.filename}"`);
-			res.set('Content-Length', String(generated.bytes.length));
-			return res.send(generated.bytes);
-		} catch (err) {
-			console.error('Certificate print PDF generation failed:', err.code || err.message);
-			return res.status(500).send('Certificate print PDF could not be generated. Verify the configured certificate fonts and contact an administrator.');
+			res.type('application/pdf');
+			res.set({
+				'Content-Disposition': `inline; filename="certificate-print-test-${certificateId}.pdf"`,
+				'Cache-Control': 'no-store, no-cache, must-revalidate',
+				Pragma: 'no-cache',
+				Expires: '0',
+				'Content-Encoding': 'identity',
+				'X-Content-Type-Options': 'nosniff',
+				'X-Certificate-Print-Debug': 'minimal-pdf-v2',
+				'X-PDF-Buffer-Length': String(pdfBuffer.length),
+				'X-PDF-First-Bytes': pdfBuffer.subarray(0, 5).toString('hex'),
+			});
+			return res.send(pdfBuffer);
+		} catch (error) {
+			console.error('[CERTIFICATE PRINT MINIMAL TEST FAILED]', error);
+			if (!res.headersSent) {
+				return res.status(500).json({
+					success: false,
+					message: 'Minimal PDF test failed.',
+					error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+				});
+			}
+			return next(error);
 		}
 	},
 

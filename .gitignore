@@ -7,3 +7,4 @@ package-lock.json
 
 !.env.example
 /public/system_admin/assets/js/pages/leaflet-map.init.js
+/storage/debug/*.pdf
