@@ -88,11 +88,13 @@ test('unauthenticated print request is rejected by existing authentication polic
 });
 test('controller returns the route-level minimal PDF with cache-busting diagnostics', async () => {
 	const controller = require('../controllers/system_admin/AdminCertificateController');
+	const debugPath = 'storage/debug/certificate-minimal-11031.pdf';
 	const headers = {}; let body; let status;
 	const response = {
 		status(value){status=value;return this;},
-		setHeader(key,value){headers[key]=value;},
-		end(value){body=value;},
+		type(value){headers['Content-Type']=value;return this;},
+		set(values){Object.assign(headers, values);return this;},
+		send(value){body=value;return this;},
 	};
 	await controller.PrintCertificatePdf({
 		params:{certificate:'11031'}, method:'GET', originalUrl:'/certificate/11031/print?test=1',
@@ -101,11 +103,21 @@ test('controller returns the route-level minimal PDF with cache-busting diagnost
 	assert.equal(headers['Content-Disposition'], 'inline; filename="certificate-print-test-11031.pdf"');
 	assert.equal(headers['Cache-Control'], 'no-store, no-cache, must-revalidate');
 	assert.equal(headers.Pragma, 'no-cache'); assert.equal(headers.Expires, '0');
-	assert.equal(headers['X-Certificate-Print-Debug'], 'minimal-pdf-v1');
-	assert.ok(Buffer.isBuffer(body)); assert.equal(headers['Content-Length'], body.length);
+	assert.equal(headers['Content-Encoding'], 'identity');
+	assert.equal(headers['X-Content-Type-Options'], 'nosniff');
+	assert.equal(headers['X-Certificate-Print-Debug'], 'minimal-pdf-v2');
+	assert.equal(headers['X-PDF-First-Bytes'], '255044462d');
+	assert.ok(Buffer.isBuffer(body));
+	assert.equal(headers['X-PDF-Buffer-Length'], String(body.length));
+	assert.equal(headers['Content-Length'], undefined, 'controller must not set Content-Length');
+	const saved = await fs.promises.readFile(debugPath);
+	assert.deepEqual(saved, body, 'saved and response buffers must be identical');
+	assert.equal(saved.subarray(0, 5).toString('ascii'), '%PDF-');
+	assert.match(saved.subarray(-64).toString('ascii'), /%%EOF/);
 	const pdf = await PDFDocument.load(body);
 	assert.equal(pdf.getPageCount(), 1);
 	assert.deepEqual(pdf.getPage(0).getSize(), { width:842, height:595 });
+	await fs.promises.rm(debugPath, { force:true });
 });
 test('frontend keeps legacy actions, hides Print when unapproved, and orders Print before Regenerate', () => {
   const view = fs.readFileSync('views/system_admin/certificate/certificate_search_old_way.ejs','utf8');
