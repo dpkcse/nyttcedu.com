@@ -6,6 +6,10 @@ const Service = require('../services/SystemAdmin/Certificate/CertificatePrintPdf
 const formatter = require('../services/SystemAdmin/Certificate/CertificatePrintFormatter');
 const config = require('../config/certificate_print');
 const { PDFDocument } = require('pdf-lib');
+const express = require('express');
+const connectLivereload = require('connect-livereload');
+const http = require('node:http');
+const liveReloadOptions = require('../config/live_reload');
 
 const sample = { id:7, serial_no:'50188/256517', reg_no:'50188/256517', session:'July 2023 to Dec 2025', s_name:'Mohsina Akter Rukshat', f_name:'Mohsin', m_name:'Mst. Robena Akter Ria', course_title:'Diploma in Information Technology', course_duration:'2.5 Years', exam_month:'Dec', exam_year:'2025', result:'A', cgpa:'3.58', result_publish_date:'2026-01-23', issue_date:'2026-02-09', is_approved:1, is_received:0, certificate_pdf_path:'/old.pdf' };
 
@@ -86,14 +90,13 @@ test('unauthenticated print request is rejected by existing authentication polic
   ensureAuthenticated({ isAuthenticated:()=>false, flash:()=>{} }, { redirect:value => { redirect=value; } }, () => assert.fail('must not continue'));
   assert.equal(redirect, '/admin-login');
 });
-test('controller returns the route-level minimal PDF with cache-busting diagnostics', async () => {
+test('controller returns the route-level minimal PDF with only essential headers', async () => {
 	const controller = require('../controllers/system_admin/AdminCertificateController');
 	const debugPath = 'storage/debug/certificate-minimal-11031.pdf';
 	const headers = {}; let body; let status;
 	const response = {
 		status(value){status=value;return this;},
-		type(value){headers['Content-Type']=value;return this;},
-		set(values){Object.assign(headers, values);return this;},
+		setHeader(name, value){headers[name]=value;return this;},
 		send(value){body=value;return this;},
 	};
 	await controller.PrintCertificatePdf({
@@ -101,14 +104,11 @@ test('controller returns the route-level minimal PDF with cache-busting diagnost
 	}, response, assert.fail);
 	assert.equal(status, 200); assert.equal(headers['Content-Type'], 'application/pdf');
 	assert.equal(headers['Content-Disposition'], 'inline; filename="certificate-print-test-11031.pdf"');
-	assert.equal(headers['Cache-Control'], 'no-store, no-cache, must-revalidate');
-	assert.equal(headers.Pragma, 'no-cache'); assert.equal(headers.Expires, '0');
-	assert.equal(headers['Content-Encoding'], 'identity');
-	assert.equal(headers['X-Content-Type-Options'], 'nosniff');
-	assert.equal(headers['X-Certificate-Print-Debug'], 'minimal-pdf-v2');
-	assert.equal(headers['X-PDF-First-Bytes'], '255044462d');
+	assert.equal(headers['Cache-Control'], 'no-store');
+	assert.deepEqual(Object.keys(headers).sort(), [
+		'Cache-Control', 'Content-Disposition', 'Content-Type',
+	]);
 	assert.ok(Buffer.isBuffer(body));
-	assert.equal(headers['X-PDF-Buffer-Length'], String(body.length));
 	assert.equal(headers['Content-Length'], undefined, 'controller must not set Content-Length');
 	const saved = await fs.promises.readFile(debugPath);
 	assert.deepEqual(saved, body, 'saved and response buffers must be identical');
@@ -118,6 +118,35 @@ test('controller returns the route-level minimal PDF with cache-busting diagnost
 	assert.equal(pdf.getPageCount(), 1);
 	assert.deepEqual(pdf.getPage(0).getSize(), { width:842, height:595 });
 	await fs.promises.rm(debugPath, { force:true });
+});
+test('live reload preserves certificate PDF bytes for Chrome navigation requests', async t => {
+	const source = Buffer.from(await (async () => {
+		const doc = await PDFDocument.create();
+		doc.addPage([842, 595]);
+		return doc.save();
+	})());
+	const app = express();
+	app.use(connectLivereload(liveReloadOptions));
+	app.get('/certificate/:certificate/print', (req, res) => {
+		res.type('application/pdf');
+		return res.send(source);
+	});
+	const server = http.createServer(app);
+	await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+	t.after(() => new Promise(resolve => server.close(resolve)));
+	const { port } = server.address();
+	const received = await new Promise((resolve, reject) => {
+		const request = http.get({
+			host: '127.0.0.1', port, path: '/certificate/11031/print?audit=chrome',
+			headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' },
+		}, response => {
+			const chunks = [];
+			response.on('data', chunk => chunks.push(chunk));
+			response.on('end', () => resolve(Buffer.concat(chunks)));
+		});
+		request.on('error', reject);
+	});
+	assert.deepEqual(received, source);
 });
 test('frontend keeps legacy actions, hides Print when unapproved, and orders Print before Regenerate', () => {
   const view = fs.readFileSync('views/system_admin/certificate/certificate_search_old_way.ejs','utf8');

@@ -8,6 +8,7 @@ var flash         = require("connect-flash");
 
 var livereload    = require("livereload");
 var connectLivereload = require("connect-livereload");
+var liveReloadOptions = require('./config/live_reload');
 
 var moment        =   require('moment-timezone');
     moment.tz.setDefault("Asia/Dhaka");
@@ -83,7 +84,7 @@ console.log(moment().format('llll'), " = ", app.get('env'));
 //   app.set('trust proxy', 1) // trust first proxy
 // }
 
-app.use(connectLivereload());
+app.use(connectLivereload(liveReloadOptions));
 app.use (
     session ({
         secret: "53cr3t50m3th1ng",

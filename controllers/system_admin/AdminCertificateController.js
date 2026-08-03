@@ -404,18 +404,12 @@ var self = (module.exports = {
 			});
 
 			res.status(200);
-			res.type('application/pdf');
-			res.set({
-				'Content-Disposition': `inline; filename="certificate-print-test-${certificateId}.pdf"`,
-				'Cache-Control': 'no-store, no-cache, must-revalidate',
-				Pragma: 'no-cache',
-				Expires: '0',
-				'Content-Encoding': 'identity',
-				'X-Content-Type-Options': 'nosniff',
-				'X-Certificate-Print-Debug': 'minimal-pdf-v2',
-				'X-PDF-Buffer-Length': String(pdfBuffer.length),
-				'X-PDF-First-Bytes': pdfBuffer.subarray(0, 5).toString('hex'),
-			});
+			res.setHeader('Content-Type', 'application/pdf');
+			res.setHeader(
+				'Content-Disposition',
+				`inline; filename="certificate-print-test-${certificateId}.pdf"`
+			);
+			res.setHeader('Cache-Control', 'no-store');
 			return res.send(pdfBuffer);
 		} catch (error) {
 			console.error('[CERTIFICATE PRINT MINIMAL TEST FAILED]', error);
