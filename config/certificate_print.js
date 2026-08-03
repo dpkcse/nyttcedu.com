@@ -27,7 +27,14 @@ module.exports = Object.freeze({
     ampersand: { font: 'calibri_bold', size: 22 },
   },
   lines: { thickness: 0.55, dash: 2.1, gap: 2.4, underlineOffset: 4.5 },
-  registration: { labelX: 520, valueX: 650, valueWidth: 120, registrationY: 421, sessionY: 397 },
+  registrationSessionBlock: {
+    labelX: 520,
+    row1Y: 421,
+    row2Y: 397,
+    valueLineStartX: 632,
+    valueLineEndX: 780,
+    labelToLineGap: 7,
+  },
   body: {
     line1Y: 324, line2Y: 286.5, line3Y: 249, line4Y: 211.5, line5Y: 174,
     line1: { labelX: 115, valueX: 315, valueWidth: 450 },
