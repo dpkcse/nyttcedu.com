@@ -84,12 +84,14 @@ test('registration and session rows share one aligned label and value-line struc
   const block = config.registrationSessionBlock;
   assert.equal(block.valueLineStartX - block.labelX, 112);
   assert.equal(block.valueLineEndX, 780);
+  assert.equal(block.valueTextInset, 6);
   assert.equal(block.labelToLineGap, 7);
   const output = await Service.generate({ ...sample, reg_no:null, session:'Sep to Dec 2024' });
   const registrationLabel = output.diagnostics.coordinates.text.find(item => item.field === 'registration label');
   const sessionLabel = output.diagnostics.coordinates.text.find(item => item.field === 'session label');
   const registrationLine = output.diagnostics.coordinates.lines.find(item => item.field === 'registration value guide');
   const sessionLine = output.diagnostics.coordinates.lines.find(item => item.field === 'session value guide');
+  const sessionValue = output.diagnostics.coordinates.text.find(item => item.field === 'session value');
   assert.equal(registrationLabel.value, 'Registration No.');
   assert.equal(sessionLabel.value, 'Session.');
   assert.equal(registrationLabel.x, sessionLabel.x);
@@ -98,6 +100,9 @@ test('registration and session rows share one aligned label and value-line struc
   assert.equal(registrationLine.end.x, sessionLine.end.x);
   assert.equal(registrationLine.start.x, block.valueLineStartX);
   assert.equal(registrationLine.end.x, block.valueLineEndX);
+  assert.equal(sessionValue.x, block.valueLineStartX + 6);
+  assert.equal(sessionValue.y, block.row2Y);
+  assert.equal(sessionValue.value, 'Sep to Dec 2024');
   assert.equal(output.data.registration, '');
   assert.equal(output.data.session, 'Sep to Dec 2024');
 });

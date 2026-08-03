@@ -33,6 +33,7 @@ module.exports = Object.freeze({
     row2Y: 397,
     valueLineStartX: 632,
     valueLineEndX: 780,
+    valueTextInset: 6,
     labelToLineGap: 7,
   },
   body: {
