@@ -47,6 +47,22 @@ function createDrawing(page) {
     operations.text.push({ field, value, x: point.x, y: point.y, size: actual });
     return { size: actual, width: measured, overflow: measured > maxWidth };
   };
+  // Drawing label glyphs independently prevents custom-font ligature/substitution
+  // shaping from changing the visible spelling of short fixed metadata labels.
+  const safeTextRun = (font, value, x, y, size, field) => {
+    value = formatter.safeText(value);
+    let cursorX = x;
+    for (const glyph of value) {
+      const point = offset({ x: cursorX, y });
+      validatePoint(field, point);
+      page.drawText(glyph, { ...point, font, size, color: BLACK, opacity: 1 });
+      cursorX += font.widthOfTextAtSize(glyph, size);
+    }
+    validatePoint(`${field} end`, offset({ x: cursorX, y }));
+    operations.text.push({ field, value, x: x + config.globalOffset.x, y: y + config.globalOffset.y,
+      size, glyphSafe: true });
+    return { size, width: cursorX - x, overflow: false };
+  };
   const line = (start, end, field) => {
     start = offset(start); end = offset(end);
     validatePoint(`${field} start`, start); validatePoint(`${field} end`, end);
@@ -58,7 +74,7 @@ function createDrawing(page) {
     line({ x, y: y - config.lines.underlineOffset }, { x: x + width, y: y - config.lines.underlineOffset }, `${field} guide`);
     return text(font, value, x, y, size, width, minSize, align, field);
   };
-  return { operations, text, line, underline };
+  return { operations, text, safeTextRun, line, underline };
 }
 
 async function embedFonts(doc, registry = config.fonts) {
@@ -66,10 +82,14 @@ async function embedFonts(doc, registry = config.fonts) {
   const fonts = {}; const status = [];
   for (const [name, file] of Object.entries(registry)) {
     let stat;
-    try { stat = await fs.promises.stat(file); } catch (_) {
+    try { stat = await fs.promises.stat(file); } catch (error) {
+      console.error(`[certificate-print] font validation failed at ${file}: ${error.message}`);
       throw new CertificatePrintError(`Required certificate print font unavailable: ${name}`, 'MISSING_FONT');
     }
-    if (!stat.isFile()) throw new CertificatePrintError(`Required certificate print font unavailable: ${name}`, 'MISSING_FONT');
+    if (!stat.isFile() || stat.size <= 0) {
+      console.error(`[certificate-print] font validation failed at ${file}: file is missing or empty`);
+      throw new CertificatePrintError(`Required certificate print font unavailable: ${name}`, 'MISSING_FONT');
+    }
     try {
       const bytes = await fs.promises.readFile(file);
       // Full embedding avoids a browser/PDF-viewer compatibility failure observed with
@@ -77,6 +97,7 @@ async function embedFonts(doc, registry = config.fonts) {
       fonts[name] = await doc.embedFont(bytes, { subset: false });
       status.push({ name, path: fontDisplayPath(file), bytes: stat.size, embedded: true });
     } catch (error) {
+      console.error(`[certificate-print] font embedding failed at ${file}: ${error.message}`);
       throw new CertificatePrintError(`Required certificate print font could not be embedded: ${name}`, 'INVALID_FONT');
     }
   }
@@ -104,13 +125,20 @@ class CertificatePrintPdfService {
     const helvetica = await doc.embedFont(StandardFonts.Helvetica);
     const embedded = await embedFonts(doc);
     const fonts = embedded.fonts; const drawing = createDrawing(page);
-    const s = config.styles, b = config.body, r = config.registration, f = config.footer;
+    const s = config.styles, b = config.body, r = config.registrationSessionBlock, f = config.footer;
 
     // Guides are independent of nullable data, followed by static and dynamic text.
-    drawing.underline(fonts.calibri_regular, data.registration, r.valueX, r.registrationY, r.valueWidth, s.meta.size, s.meta.minSize, 'left', 'registration value');
-    drawing.underline(fonts.calibri_regular, data.session, r.valueX, r.sessionY, r.valueWidth, s.meta.size, s.meta.minSize, 'left', 'session value');
-    drawing.text(fonts.calibri_regular, 'Registration No.', r.labelX, r.registrationY, s.meta.size, 125, s.meta.size, 'left', 'registration label');
-    drawing.text(fonts.calibri_regular, 'Session.', r.labelX, r.sessionY, s.meta.size, 125, s.meta.size, 'left', 'session label');
+    const drawRegistrationSessionRow = (label, value, y, field) => {
+      const labelDraw = drawing.safeTextRun(fonts.calibri_regular, label, r.labelX, y, s.meta.size, `${field} label`);
+      // Allow a hundredth of a point for accumulated per-glyph font metrics.
+      if (field === 'registration' && labelDraw.width + r.labelToLineGap > r.valueLineStartX - r.labelX + 0.01) {
+        throw new CertificatePrintError('Registration label overlaps its value line.', 'INVALID_COORDINATE');
+      }
+      drawing.underline(fonts.calibri_regular, value, r.valueLineStartX, y,
+        r.valueLineEndX - r.valueLineStartX, s.meta.size, s.meta.minSize, 'left', `${field} value`);
+    };
+    drawRegistrationSessionRow('Registration No.', data.registration, r.row1Y, 'registration');
+    drawRegistrationSessionRow('Session.', data.session, r.row2Y, 'session');
     drawing.text(fonts.canterbury_regular, 'This Is To Certify That', b.line1.labelX, b.line1Y, s.static.size, Infinity, s.static.size, 'left', 'certify label');
     drawing.underline(fonts.monotype_corsiva_regular, data.student, b.line1.valueX, b.line1Y, b.line1.valueWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'student');
     drawing.text(fonts.canterbury_regular, 'Son/Daughter of', b.line2.labelX, b.line2Y, s.static.size, Infinity, s.static.size, 'left', 'parent label');
@@ -137,7 +165,7 @@ class CertificatePrintPdfService {
 
     if (drawing.operations.text.length === 0) throw new CertificatePrintError('Certificate print generation produced zero text draw operations.', 'EMPTY_PDF');
     if (drawing.operations.lines.length === 0) throw new CertificatePrintError('Certificate print generation produced zero line draw operations.', 'EMPTY_PDF');
-    const bytes = Buffer.from(await doc.save({ useObjectStreams: false }));
+    const bytes = await doc.save({ useObjectStreams: false });
     if (bytes.length < 1000) throw new CertificatePrintError('Certificate print generation produced an unexpectedly small PDF.', 'EMPTY_PDF');
     const diagnostics = { page: { ...config.page }, globalOffset: { ...config.globalOffset }, ink: { r: 0, g: 0, b: 0, opacity: 1 }, fonts: embedded.status,
       textDrawCount: drawing.operations.text.length, lineDrawCount: drawing.operations.lines.length,

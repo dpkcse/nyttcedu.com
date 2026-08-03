@@ -1,10 +1,9 @@
 var _ = require("lodash");
 var moment = require('moment');
-const fs = require('fs');
-const path = require('path');
 const AdminCertificateService = require( "../../services/SystemAdmin/Certificate/AdminCertificateService");
+const CertificatePrintPdfService = require('../../services/SystemAdmin/Certificate/CertificatePrintPdfService');
 const CommonService = require("../../services/Common/CommonService");
-const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+const { PDFDocument } = require('pdf-lib');
 var self = (module.exports = {
 	AddCertificateOldwayGetView : async function (req, res, next) {
 		try {
@@ -330,48 +329,12 @@ var self = (module.exports = {
 
 	PrintCertificatePdf : async function(req, res, next) {
 		try {
-			console.log(
-				'ACTIVE PRINT CONTROLLER minimal-pdf-v2',
-				req.method,
-				req.originalUrl,
-				process.pid,
-				__filename
-			);
-
-			const certificateId = req.params.certificate;
-			const pdfDoc = await PDFDocument.create();
-			const page = pdfDoc.addPage([842, 595]);
-			const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
-			const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-
-			page.drawText('CERTIFICATE PRINT TEST', {
-				x: 60, y: 500, size: 28, font: helveticaBold, color: rgb(0, 0, 0),
-			});
-			page.drawText(`Certificate ID: ${certificateId}`, {
-				x: 60, y: 450, size: 18, font: helvetica, color: rgb(0, 0, 0),
-			});
-			page.drawText('If this text is visible, the PDF response works.', {
-				x: 60, y: 410, size: 16, font: helvetica, color: rgb(0, 0, 0),
-			});
-			page.drawLine({
-				start: { x: 60, y: 380 }, end: { x: 700, y: 380 }, thickness: 2,
-				color: rgb(0, 0, 0),
-			});
-			page.drawRectangle({
-				x: 60, y: 300, width: 200, height: 50, borderWidth: 2,
-				borderColor: rgb(0, 0, 0),
-			});
-
-			const pdfBytes = await pdfDoc.save();
+			const certificateId = req.params.id;
+			const certificateService = new AdminCertificateService();
+			const certificate = await certificateService.GetCertificateForPrintService(certificateId);
+			const generated = await CertificatePrintPdfService.generate(certificate);
+			const pdfBytes = generated.bytes;
 			const pdfBuffer = Buffer.from(pdfBytes);
-			const debugPath = path.join(
-				process.cwd(),
-				'storage',
-				'debug',
-				`certificate-minimal-${certificateId}.pdf`
-			);
-			await fs.promises.mkdir(path.dirname(debugPath), { recursive: true });
-			await fs.promises.writeFile(debugPath, pdfBuffer);
 
 			const startsWithPdf = pdfBuffer.subarray(0, 5).toString('ascii') === '%PDF-';
 			const containsEof = pdfBuffer
@@ -383,40 +346,25 @@ var self = (module.exports = {
 			}
 
 			const loadedPdf = await PDFDocument.load(pdfBuffer);
-			console.log('[MINIMAL PDF FILE DEBUG]', {
-				debugPath,
-				bufferLength: pdfBuffer.length,
-				firstBytesHex: pdfBuffer.subarray(0, 16).toString('hex'),
-				firstBytesAscii: pdfBuffer.subarray(0, 8).toString('ascii'),
-				lastBytesAscii: pdfBuffer
-					.subarray(Math.max(0, pdfBuffer.length - 16))
-					.toString('ascii'),
-			});
-			console.log('[PDF SELF VALIDATION]', {
-				pageCount: loadedPdf.getPageCount(),
-			});
-			console.log('[CERTIFICATE PRINT MINIMAL TEST]', {
-				certificateId,
-				pageCount: pdfDoc.getPageCount(),
-				pageWidth: page.getWidth(),
-				pageHeight: page.getHeight(),
-				pdfByteLength: pdfBuffer.length,
-			});
+			if (loadedPdf.getPageCount() !== 1) throw new Error('Generated certificate PDF must contain exactly one page.');
+			console.log('[CERTIFICATE PRINT]', { certificateId, ...generated.diagnostics });
 
 			res.status(200);
 			res.setHeader('Content-Type', 'application/pdf');
 			res.setHeader(
 				'Content-Disposition',
-				`inline; filename="certificate-print-test-${certificateId}.pdf"`
+				`inline; filename="${generated.filename}"`
 			);
 			res.setHeader('Cache-Control', 'no-store');
 			return res.send(pdfBuffer);
 		} catch (error) {
-			console.error('[CERTIFICATE PRINT MINIMAL TEST FAILED]', error);
+			console.error('[CERTIFICATE PRINT FAILED]', error);
 			if (!res.headersSent) {
 				return res.status(500).json({
 					success: false,
-					message: 'Minimal PDF test failed.',
+					message: error.code === 'NOT_FOUND'
+						? 'Certificate was not found.'
+						: 'Certificate print could not be generated. Please contact an administrator.',
 					error: process.env.NODE_ENV === 'development' ? error.message : undefined,
 				});
 			}
