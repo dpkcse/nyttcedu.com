@@ -40,8 +40,9 @@ test('invalid font produces controlled error', async () => {
 });
 test('text-only PDF has no image object and retains blank missing fields', async () => {
   const output = await Service.generate({ ...sample, reg_no:null, cgpa:undefined, result_publish_date:'N/A' });
-  assert.match(output.bytes.subarray(0,8).toString(), /%PDF-/);
-  assert.doesNotMatch(output.bytes.toString('latin1'), /\/Subtype\s*\/Image/);
+  const pdfBuffer = Buffer.from(output.bytes);
+  assert.match(pdfBuffer.subarray(0,8).toString(), /%PDF-/);
+  assert.doesNotMatch(pdfBuffer.toString('latin1'), /\/Subtype\s*\/Image/);
   assert.equal(output.data.registration, '');
   assert.equal(output.data.cgpa, '');
   assert.equal(output.data.publicationDate, '');
@@ -81,7 +82,7 @@ test('layout fixes font mappings and separate bold ampersand', () => {
 });
 test('print route is authenticated and dedicated', () => {
   const router = require('../routes/system_admin/admin_certificate');
-  const layer = router.stack.find(item => item.route && item.route.path === '/:certificate/print');
+  const layer = router.stack.find(item => item.route && item.route.path === '/:id/print');
   assert.ok(layer); assert.equal(layer.route.methods.get, true); assert.equal(layer.route.stack[0].name, 'ensureAuthenticated');
 });
 test('unauthenticated print request is rejected by existing authentication policy', () => {
@@ -90,34 +91,45 @@ test('unauthenticated print request is rejected by existing authentication polic
   ensureAuthenticated({ isAuthenticated:()=>false, flash:()=>{} }, { redirect:value => { redirect=value; } }, () => assert.fail('must not continue'));
   assert.equal(redirect, '/admin-login');
 });
-test('controller returns the route-level minimal PDF with only essential headers', async () => {
+test('print model loads the exact record by id from the Old Way source without updating state', async () => {
+	const model = require('../models/system_admin/admin_certificate');
+	const originalDb = global.db; let captured;
+	global.db = { query(sql, values, callback) { captured = { sql, values }; callback(null, [sample]); } };
+	try {
+		const found = await model.GetCertificateForPrintModel(11031);
+		assert.equal(found.result[0], sample);
+		assert.match(captured.sql, /^SELECT \* FROM new_old_nyttc_certificates WHERE id = \? LIMIT 1$/);
+		assert.deepEqual(captured.values, [11031]);
+		assert.doesNotMatch(captured.sql, /UPDATE|INSERT|DELETE/i);
+	} finally { global.db = originalDb; }
+});
+test('controller returns the production text-layer PDF with only essential headers', async () => {
 	const controller = require('../controllers/system_admin/AdminCertificateController');
-	const debugPath = 'storage/debug/certificate-minimal-11031.pdf';
+	const AdminService = require('../services/SystemAdmin/Certificate/AdminCertificateService');
+	const original = AdminService.prototype.GetCertificateForPrintService;
+	AdminService.prototype.GetCertificateForPrintService = async id => ({ ...sample, id });
 	const headers = {}; let body; let status;
 	const response = {
 		status(value){status=value;return this;},
 		setHeader(name, value){headers[name]=value;return this;},
 		send(value){body=value;return this;},
 	};
-	await controller.PrintCertificatePdf({
-		params:{certificate:'11031'}, method:'GET', originalUrl:'/certificate/11031/print?test=1',
-	}, response, assert.fail);
+	try { await controller.PrintCertificatePdf({
+		params:{id:'11031'}, method:'GET', originalUrl:'/certificate/11031/print?test=1',
+	}, response, assert.fail); } finally { AdminService.prototype.GetCertificateForPrintService = original; }
 	assert.equal(status, 200); assert.equal(headers['Content-Type'], 'application/pdf');
-	assert.equal(headers['Content-Disposition'], 'inline; filename="certificate-print-test-11031.pdf"');
+	assert.equal(headers['Content-Disposition'], 'inline; filename="certificate-print-50188-256517.pdf"');
 	assert.equal(headers['Cache-Control'], 'no-store');
 	assert.deepEqual(Object.keys(headers).sort(), [
 		'Cache-Control', 'Content-Disposition', 'Content-Type',
 	]);
 	assert.ok(Buffer.isBuffer(body));
 	assert.equal(headers['Content-Length'], undefined, 'controller must not set Content-Length');
-	const saved = await fs.promises.readFile(debugPath);
-	assert.deepEqual(saved, body, 'saved and response buffers must be identical');
-	assert.equal(saved.subarray(0, 5).toString('ascii'), '%PDF-');
-	assert.match(saved.subarray(-64).toString('ascii'), /%%EOF/);
+	assert.equal(body.subarray(0, 5).toString('ascii'), '%PDF-');
+	assert.match(body.subarray(-64).toString('ascii'), /%%EOF/);
 	const pdf = await PDFDocument.load(body);
 	assert.equal(pdf.getPageCount(), 1);
 	assert.deepEqual(pdf.getPage(0).getSize(), { width:842, height:595 });
-	await fs.promises.rm(debugPath, { force:true });
 });
 test('live reload preserves certificate PDF bytes for Chrome navigation requests', async t => {
 	const source = Buffer.from(await (async () => {
