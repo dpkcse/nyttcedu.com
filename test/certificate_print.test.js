@@ -11,6 +11,9 @@ const connectLivereload = require('connect-livereload');
 const http = require('node:http');
 const liveReloadOptions = require('../config/live_reload');
 
+const REGISTRATION_LABEL_WIDTH = 104.890625;
+const MINIMUM_SHARED_VALUE_X = 631.890625;
+
 const sample = { id:7, serial_no:'50188/256517', reg_no:'50188/256517', session:'July 2023 to Dec 2025', s_name:'Mohsina Akter Rukshat', f_name:'Mohsin', m_name:'Mst. Robena Akter Ria', course_title:'Diploma in Information Technology', course_duration:'2.5 Years', exam_month:'Dec', exam_year:'2025', result:'A', cgpa:'3.58', result_publish_date:'2026-01-23', issue_date:'2026-02-09', is_approved:1, is_received:0, certificate_pdf_path:'/old.pdf' };
 
 test('formatters produce official display values and safe blanks', () => {
@@ -94,27 +97,32 @@ test('registration and session rows share one aligned label and value-line struc
   const sessionLine = output.diagnostics.coordinates.lines.find(item => item.field === 'session value guide');
   const registrationValue = output.diagnostics.coordinates.text.find(item => item.field === 'registration value');
   const sessionValue = output.diagnostics.coordinates.text.find(item => item.field === 'session value');
+  const resolvedBlock = output.diagnostics.registrationSessionBlock;
   assert.equal(registrationLabel.value, 'Registration No.');
   assert.equal(sessionLabel.value, 'Session.');
   assert.equal(registrationLabel.x, sessionLabel.x);
   assert.equal(registrationLabel.glyphSafe, true);
   assert.equal(registrationLine.start.x, sessionLine.start.x);
   assert.equal(registrationLine.end.x, sessionLine.end.x);
-  assert.equal(registrationLine.start.x, block.underlineStartX);
+  assert.equal(registrationLine.start.x, MINIMUM_SHARED_VALUE_X);
   assert.equal(registrationLine.end.x, block.underlineEndX);
-  assert.equal(registrationValue.x, block.valueX);
-  assert.equal(sessionValue.x, block.valueX);
+  assert.equal(registrationValue.x, MINIMUM_SHARED_VALUE_X);
+  assert.equal(sessionValue.x, MINIMUM_SHARED_VALUE_X);
+  assert.equal(MINIMUM_SHARED_VALUE_X, block.labelX + REGISTRATION_LABEL_WIDTH + block.labelToLineGap);
   assert.equal(registrationLine.start.y, block.row1Y - block.underlineOffsetY);
   assert.equal(sessionLine.start.y, block.row2Y - block.underlineOffsetY);
   assert.equal(sessionValue.y, block.row2Y);
   assert.equal(sessionValue.value, 'Sep to Dec 2024');
+  assert.equal(resolvedBlock.registrationLabelWidth, REGISTRATION_LABEL_WIDTH);
+  assert.equal(resolvedBlock.minimumSharedValueX, MINIMUM_SHARED_VALUE_X);
+  assert.equal(resolvedBlock.valueX, resolvedBlock.underlineStartX);
   assert.equal(output.data.registration, sample.reg_no);
   assert.equal(output.data.session, 'Sep to Dec 2024');
 
   const blankRegistration = await Service.generate({ ...sample, reg_no:null, session:'Sep to Dec 2024' });
   assert.equal(blankRegistration.data.registration, '');
   assert.ok(blankRegistration.diagnostics.coordinates.lines.some(item => item.field === 'registration value guide'));
-  assert.equal(blankRegistration.diagnostics.coordinates.text.find(item => item.field === 'session value').x, block.valueX);
+  assert.equal(blankRegistration.diagnostics.coordinates.text.find(item => item.field === 'session value').x, MINIMUM_SHARED_VALUE_X);
 });
 test('print route is authenticated and dedicated', () => {
   const router = require('../routes/system_admin/admin_certificate');
