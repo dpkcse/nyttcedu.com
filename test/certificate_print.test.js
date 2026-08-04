@@ -82,8 +82,8 @@ test('layout fixes font mappings and separate bold ampersand', () => {
 });
 test('registration and session rows share one aligned label and value-line structure', async () => {
   const block = config.registrationSessionBlock;
-  assert.equal(block.valueLineStartX - block.labelX, 112);
-  assert.equal(block.valueLineEndX, 780);
+  assert.equal(block.underlineStartX - block.labelX, 112);
+  assert.equal(block.underlineEndX, 780);
   assert.equal(block.valueTextInset, 6);
   assert.equal(block.labelToLineGap, 7);
   const output = await Service.generate({ ...sample, reg_no:null, session:'Sep to Dec 2024' });
@@ -98,9 +98,9 @@ test('registration and session rows share one aligned label and value-line struc
   assert.equal(registrationLabel.glyphSafe, true);
   assert.equal(registrationLine.start.x, sessionLine.start.x);
   assert.equal(registrationLine.end.x, sessionLine.end.x);
-  assert.equal(registrationLine.start.x, block.valueLineStartX);
-  assert.equal(registrationLine.end.x, block.valueLineEndX);
-  assert.equal(sessionValue.x, block.valueLineStartX + 6);
+  assert.equal(registrationLine.start.x, block.underlineStartX);
+  assert.equal(registrationLine.end.x, block.underlineEndX);
+  assert.equal(sessionValue.x, block.underlineStartX + 6);
   assert.equal(sessionValue.y, block.row2Y);
   assert.equal(sessionValue.value, 'Sep to Dec 2024');
   assert.equal(output.data.registration, '');
