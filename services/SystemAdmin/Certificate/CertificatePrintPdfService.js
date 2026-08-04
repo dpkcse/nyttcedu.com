@@ -131,17 +131,16 @@ class CertificatePrintPdfService {
     const drawRegistrationSessionRow = (label, value, y, field) => {
       const labelDraw = drawing.safeTextRun(fonts.calibri_regular, label, r.labelX, y, s.meta.size, `${field} label`);
       // Allow a hundredth of a point for accumulated per-glyph font metrics.
-      if (field === 'registration' && labelDraw.width + r.labelToLineGap > r.valueLineStartX - r.labelX + 0.01) {
+      if (field === 'registration' && labelDraw.width + r.labelToLineGap > r.underlineStartX - r.labelX + 0.01) {
         throw new CertificatePrintError('Registration label overlaps its value line.', 'INVALID_COORDINATE');
       }
       drawing.line(
-        { x: r.valueLineStartX, y: y - config.lines.underlineOffset },
-        { x: r.valueLineEndX, y: y - config.lines.underlineOffset },
+        { x: r.underlineStartX, y: y - r.underlineOffsetY },
+        { x: r.underlineEndX, y: y - r.underlineOffsetY },
         `${field} value guide`
       );
-      const valueX = r.valueLineStartX + r.valueTextInset;
-      drawing.text(fonts.calibri_regular, value, valueX, y,
-        r.valueLineEndX - valueX, s.meta.size, s.meta.minSize, 'left', `${field} value`);
+      drawing.text(fonts.calibri_regular, value, r.valueX, y,
+        r.underlineEndX - r.valueX, s.meta.size, s.meta.minSize, 'left', `${field} value`);
     };
     drawRegistrationSessionRow('Registration No.', data.registration, r.row1Y, 'registration');
     drawRegistrationSessionRow('Session.', data.session, r.row2Y, 'session');

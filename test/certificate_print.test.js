@@ -82,15 +82,17 @@ test('layout fixes font mappings and separate bold ampersand', () => {
 });
 test('registration and session rows share one aligned label and value-line structure', async () => {
   const block = config.registrationSessionBlock;
-  assert.equal(block.valueLineStartX - block.labelX, 112);
-  assert.equal(block.valueLineEndX, 780);
-  assert.equal(block.valueTextInset, 6);
+  assert.equal(block.underlineStartX - block.labelX, 112);
+  assert.equal(block.underlineEndX, 780);
+  assert.equal(block.valueX, block.underlineStartX);
+  assert.equal(block.underlineOffsetY, 4.5);
   assert.equal(block.labelToLineGap, 7);
-  const output = await Service.generate({ ...sample, reg_no:null, session:'Sep to Dec 2024' });
+  const output = await Service.generate({ ...sample, session:'Sep to Dec 2024' });
   const registrationLabel = output.diagnostics.coordinates.text.find(item => item.field === 'registration label');
   const sessionLabel = output.diagnostics.coordinates.text.find(item => item.field === 'session label');
   const registrationLine = output.diagnostics.coordinates.lines.find(item => item.field === 'registration value guide');
   const sessionLine = output.diagnostics.coordinates.lines.find(item => item.field === 'session value guide');
+  const registrationValue = output.diagnostics.coordinates.text.find(item => item.field === 'registration value');
   const sessionValue = output.diagnostics.coordinates.text.find(item => item.field === 'session value');
   assert.equal(registrationLabel.value, 'Registration No.');
   assert.equal(sessionLabel.value, 'Session.');
@@ -98,13 +100,21 @@ test('registration and session rows share one aligned label and value-line struc
   assert.equal(registrationLabel.glyphSafe, true);
   assert.equal(registrationLine.start.x, sessionLine.start.x);
   assert.equal(registrationLine.end.x, sessionLine.end.x);
-  assert.equal(registrationLine.start.x, block.valueLineStartX);
-  assert.equal(registrationLine.end.x, block.valueLineEndX);
-  assert.equal(sessionValue.x, block.valueLineStartX + 6);
+  assert.equal(registrationLine.start.x, block.underlineStartX);
+  assert.equal(registrationLine.end.x, block.underlineEndX);
+  assert.equal(registrationValue.x, block.valueX);
+  assert.equal(sessionValue.x, block.valueX);
+  assert.equal(registrationLine.start.y, block.row1Y - block.underlineOffsetY);
+  assert.equal(sessionLine.start.y, block.row2Y - block.underlineOffsetY);
   assert.equal(sessionValue.y, block.row2Y);
   assert.equal(sessionValue.value, 'Sep to Dec 2024');
-  assert.equal(output.data.registration, '');
+  assert.equal(output.data.registration, sample.reg_no);
   assert.equal(output.data.session, 'Sep to Dec 2024');
+
+  const blankRegistration = await Service.generate({ ...sample, reg_no:null, session:'Sep to Dec 2024' });
+  assert.equal(blankRegistration.data.registration, '');
+  assert.ok(blankRegistration.diagnostics.coordinates.lines.some(item => item.field === 'registration value guide'));
+  assert.equal(blankRegistration.diagnostics.coordinates.text.find(item => item.field === 'session value').x, block.valueX);
 });
 test('print route is authenticated and dedicated', () => {
   const router = require('../routes/system_admin/admin_certificate');
