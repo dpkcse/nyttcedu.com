@@ -135,13 +135,12 @@ class CertificatePrintPdfService {
         throw new CertificatePrintError('Registration label overlaps its value line.', 'INVALID_COORDINATE');
       }
       drawing.line(
-        { x: r.underlineStartX, y: y - config.lines.underlineOffset },
-        { x: r.underlineEndX, y: y - config.lines.underlineOffset },
+        { x: r.underlineStartX, y: y - r.underlineOffsetY },
+        { x: r.underlineEndX, y: y - r.underlineOffsetY },
         `${field} value guide`
       );
-      const valueX = r.underlineStartX + r.valueTextInset;
-      drawing.text(fonts.calibri_regular, value, valueX, y,
-        r.underlineEndX - valueX, s.meta.size, s.meta.minSize, 'left', `${field} value`);
+      drawing.text(fonts.calibri_regular, value, r.valueX, y,
+        r.underlineEndX - r.valueX, s.meta.size, s.meta.minSize, 'left', `${field} value`);
     };
     drawRegistrationSessionRow('Registration No.', data.registration, r.row1Y, 'registration');
     drawRegistrationSessionRow('Session.', data.session, r.row2Y, 'session');
