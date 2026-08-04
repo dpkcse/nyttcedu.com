@@ -125,23 +125,26 @@ class CertificatePrintPdfService {
     const helvetica = await doc.embedFont(StandardFonts.Helvetica);
     const embedded = await embedFonts(doc);
     const fonts = embedded.fonts; const drawing = createDrawing(page);
-    const s = config.styles, b = config.body, r = config.registrationSessionBlock, f = config.footer;
+    const s = config.styles, b = config.body, f = config.footer;
+    const registrationLabelWidth = fonts.calibri_regular.widthOfTextAtSize('Registration No.', s.meta.size);
+    const minimumSharedValueX = config.registrationSessionBlock.labelX
+      + registrationLabelWidth + config.registrationSessionBlock.labelToLineGap;
+    const r = {
+      ...config.registrationSessionBlock,
+      valueX: minimumSharedValueX,
+      underlineStartX: minimumSharedValueX,
+    };
 
     // Guides are independent of nullable data, followed by static and dynamic text.
     const drawRegistrationSessionRow = (label, value, y, field) => {
-      const labelDraw = drawing.safeTextRun(fonts.calibri_regular, label, r.labelX, y, s.meta.size, `${field} label`);
-      // Allow a hundredth of a point for accumulated per-glyph font metrics.
-      if (field === 'registration' && labelDraw.width + r.labelToLineGap > r.valueLineStartX - r.labelX + 0.01) {
-        throw new CertificatePrintError('Registration label overlaps its value line.', 'INVALID_COORDINATE');
-      }
+      drawing.safeTextRun(fonts.calibri_regular, label, r.labelX, y, s.meta.size, `${field} label`);
       drawing.line(
-        { x: r.valueLineStartX, y: y - config.lines.underlineOffset },
-        { x: r.valueLineEndX, y: y - config.lines.underlineOffset },
+        { x: r.underlineStartX, y: y - r.underlineOffsetY },
+        { x: r.underlineEndX, y: y - r.underlineOffsetY },
         `${field} value guide`
       );
-      const valueX = r.valueLineStartX + r.valueTextInset;
-      drawing.text(fonts.calibri_regular, value, valueX, y,
-        r.valueLineEndX - valueX, s.meta.size, s.meta.minSize, 'left', `${field} value`);
+      drawing.text(fonts.calibri_regular, value, r.valueX, y,
+        r.underlineEndX - r.valueX, s.meta.size, s.meta.minSize, 'left', `${field} value`);
     };
     drawRegistrationSessionRow('Registration No.', data.registration, r.row1Y, 'registration');
     drawRegistrationSessionRow('Session.', data.session, r.row2Y, 'session');
@@ -174,6 +177,7 @@ class CertificatePrintPdfService {
     const bytes = await doc.save({ useObjectStreams: false });
     if (bytes.length < 1000) throw new CertificatePrintError('Certificate print generation produced an unexpectedly small PDF.', 'EMPTY_PDF');
     const diagnostics = { page: { ...config.page }, globalOffset: { ...config.globalOffset }, ink: { r: 0, g: 0, b: 0, opacity: 1 }, fonts: embedded.status,
+      registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX },
       textDrawCount: drawing.operations.text.length, lineDrawCount: drawing.operations.lines.length,
       coordinates: drawing.operations, pdfByteLength: bytes.length };
     if (Number(certificate.id) === 11031 && process.env.CERTIFICATE_PRINT_DEBUG === 'true') {
