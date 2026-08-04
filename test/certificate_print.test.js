@@ -84,7 +84,7 @@ test('registration and session rows share one aligned label and value-line struc
   const block = config.registrationSessionBlock;
   assert.equal(block.underlineStartX - block.labelX, 112);
   assert.equal(block.underlineEndX, 780);
-  assert.equal(block.valueX, block.underlineStartX + 6);
+  assert.equal(block.valueX, block.underlineStartX);
   assert.equal(block.underlineOffsetY, 4.5);
   assert.equal(block.labelToLineGap, 7);
   const output = await Service.generate({ ...sample, session:'Sep to Dec 2024' });

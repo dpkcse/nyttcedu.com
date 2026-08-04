@@ -29,7 +29,7 @@ module.exports = Object.freeze({
   lines: { thickness: 0.55, dash: 2.1, gap: 2.4, underlineOffset: 4.5 },
   registrationSessionBlock: {
     labelX: 520,
-    valueX: 638,
+    valueX: 632,
     row1Y: 421,
     row2Y: 397,
     underlineStartX: 632,
