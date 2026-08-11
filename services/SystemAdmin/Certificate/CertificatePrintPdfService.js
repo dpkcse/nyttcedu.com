@@ -165,10 +165,17 @@ class CertificatePrintPdfService {
     drawing.underline(fonts.certificate_regular, data.exam, b.line4.examValueStartX, b.line4Y, b.line4.examValueEndX - b.line4.examValueStartX, s.exam.size, s.exam.minSize, 'center', 'exam');
     drawing.text(fonts.canterbury_regular, 'He/She Secured Grade', b.line4.static2X, b.line4Y, s.static.size, Infinity, s.static.size, 'left', 'grade label');
     drawing.underline(fonts.monotype_corsiva_regular, data.grade, b.line4.gradeValueStartX, b.line4Y, b.line4.gradeValueEndX - b.line4.gradeValueStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'grade');
-    drawing.text(fonts.canterbury_regular, 'His/Her', b.line5.static1X, b.line5Y, s.static.size, Infinity, s.static.size, 'left', 'pronoun label');
-    drawing.text(fonts.canterbury_regular, 'C.G.P.A', b.line5.cgpaLabelX, b.line5Y, s.static.size, Infinity, s.static.size, 'left', 'cgpa label');
-    drawing.underline(fonts.monotype_corsiva_regular, data.cgpa, b.line5.cgpaStartX, b.line5Y, b.line5.cgpaEndX - b.line5.cgpaStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'cgpa');
-    drawing.text(fonts.canterbury_regular, 'on a scale of 4.00 .', b.line5.static2X, b.line5Y, s.static.size, b.line5.static2EndX - b.line5.static2X, s.static.size, 'left', 'scale label');
+    drawing.line(
+      { x: b.line5.cgpaUnderlineStartX, y: b.line5Y - config.lines.underlineOffset },
+      { x: b.line5.cgpaUnderlineEndX, y: b.line5Y - config.lines.underlineOffset },
+      'cgpa guide'
+    );
+    drawing.text(fonts.canterbury_regular, 'His/Her C.G.P.A', b.line5.leftTextX, b.line5Y,
+      s.static.size, Infinity, s.static.size, 'left', 'cgpa left label');
+    drawing.text(fonts.monotype_corsiva_regular, data.cgpa, b.line5.cgpaValueX, b.line5Y,
+      s.dynamic.size, b.line5.cgpaUnderlineEndX - b.line5.cgpaValueX, s.dynamic.minSize, 'left', 'cgpa');
+    drawing.text(fonts.canterbury_regular, 'on a scale of 4.00 .', b.line5.rightTextX, b.line5Y,
+      s.static.size, b.line5.rightTextEndX - b.line5.rightTextX, s.static.size, 'left', 'scale label');
     drawing.text(fonts.calibri_regular, `Date of Publication of Result: ${data.publicationDate}${data.publicationDate ? '.' : ''}`, f.publicationX, f.publicationY, s.footer.size, Infinity, s.footer.size, 'left', 'publication date');
     drawing.text(fonts.calibri_regular, `Date of Issue: ${data.issueDate}${data.issueDate ? '.' : ''}`, f.issueX, f.issueY, s.footer.size, Infinity, s.footer.size, 'left', 'issue date');
     drawing.line({ x: f.comparedLine.startX, y: f.comparedLine.y }, { x: f.comparedLine.endX, y: f.comparedLine.y }, 'compared signature guide');

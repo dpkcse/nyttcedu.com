@@ -50,8 +50,8 @@ module.exports = Object.freeze({
     line3: { staticX: 82, valueStartX: 360, valueEndX: 765 },
     line4: { static1X: 82, examValueStartX: 346, examValueEndX: 446, static2X: 458,
       gradeValueStartX: 648, gradeValueEndX: 765 },
-    line5: { static1X: 82, cgpaLabelX: 150, cgpaStartX: 232, cgpaEndX: 609,
-      static2X: 619.62, static2EndX: 765 },
+    line5: { leftTextX: 82, cgpaUnderlineStartX: 232, cgpaValueX: 242,
+      cgpaUnderlineEndX: 609, rightTextX: 619.62, rightTextEndX: 765 },
   },
   footer: {
     publicationX: 82, publicationY: 112, issueX: 82, issueY: 94,
