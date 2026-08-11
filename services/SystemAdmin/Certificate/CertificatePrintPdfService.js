@@ -125,7 +125,7 @@ class CertificatePrintPdfService {
     const helvetica = await doc.embedFont(StandardFonts.Helvetica);
     const embedded = await embedFonts(doc);
     const fonts = embedded.fonts; const drawing = createDrawing(page);
-    const s = config.styles, b = config.body, f = config.footer;
+    const s = config.styles, b = config.bodyBlock, f = config.footer;
     const registrationLabelWidth = fonts.calibri_regular.widthOfTextAtSize('Registration No.', s.meta.size);
     const minimumSharedValueX = config.registrationSessionBlock.labelX
       + registrationLabelWidth + config.registrationSessionBlock.labelToLineGap;
@@ -151,22 +151,22 @@ class CertificatePrintPdfService {
     };
     drawRegistrationSessionRow('Registration No.', data.registration, r.row1Y, 'registration');
     drawRegistrationSessionRow('Session.', data.session, r.row2Y, 'session');
-    drawing.text(fonts.canterbury_regular, 'This Is To Certify That', b.line1.labelX, b.line1Y, s.static.size, Infinity, s.static.size, 'left', 'certify label');
-    drawing.underline(fonts.monotype_corsiva_regular, data.student, b.line1.valueX, b.line1Y, b.line1.valueWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'student');
-    drawing.text(fonts.canterbury_regular, 'Son/Daughter of', b.line2.labelX, b.line2Y, s.static.size, Infinity, s.static.size, 'left', 'parent label');
-    drawing.underline(fonts.monotype_corsiva_regular, data.father, b.line2.fatherX, b.line2Y, b.line2.fatherWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'father');
+    drawing.text(fonts.canterbury_regular, 'This Is To Certify That', b.line1.staticX, b.line1Y, s.static.size, Infinity, s.static.size, 'left', 'certify label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.student, b.line1.valueStartX, b.line1Y, b.line1.valueEndX - b.line1.valueStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'student');
+    drawing.text(fonts.canterbury_regular, 'Son/Daughter of', b.line2.staticX, b.line2Y, s.static.size, Infinity, s.static.size, 'left', 'parent label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.father, b.line2.fatherStartX, b.line2Y, b.line2.fatherEndX - b.line2.fatherStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'father');
     drawing.text(fonts.calibri_bold, '&', b.line2.ampersandX, b.line2Y - 1, s.ampersand.size, Infinity, s.ampersand.size, 'left', 'ampersand');
-    drawing.underline(fonts.monotype_corsiva_regular, data.mother, b.line2.motherX, b.line2Y, b.line2.motherWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'mother');
-    drawing.text(fonts.canterbury_regular, 'He/She successfully Completed The', b.line3.labelX, b.line3Y, s.static.size, Infinity, s.static.size, 'left', 'course label');
-    drawing.underline(fonts.monotype_corsiva_regular, data.course, b.line3.valueX, b.line3Y, b.line3.valueWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'course');
-    drawing.text(fonts.canterbury_regular, 'Examination Held in the Month of', b.line4.labelX, b.line4Y, s.static.size, Infinity, s.static.size, 'left', 'exam label');
-    drawing.underline(fonts.certificate_regular, data.exam, b.line4.examX, b.line4Y, b.line4.examWidth, s.exam.size, s.exam.minSize, 'center', 'exam');
-    drawing.text(fonts.canterbury_regular, 'He/She Secured Grade', b.line4.gradeLabelX, b.line4Y, s.static.size, Infinity, s.static.size, 'left', 'grade label');
-    drawing.underline(fonts.monotype_corsiva_regular, data.grade, b.line4.gradeX, b.line4Y, b.line4.gradeWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'grade');
-    drawing.text(fonts.canterbury_regular, 'His/Her', b.line5.hisX, b.line5Y, s.static.size, Infinity, s.static.size, 'left', 'pronoun label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.mother, b.line2.motherStartX, b.line2Y, b.line2.motherEndX - b.line2.motherStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'mother');
+    drawing.text(fonts.canterbury_regular, 'He/She successfully Completed The', b.line3.staticX, b.line3Y, s.static.size, Infinity, s.static.size, 'left', 'course label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.course, b.line3.valueStartX, b.line3Y, b.line3.valueEndX - b.line3.valueStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'course');
+    drawing.text(fonts.canterbury_regular, 'Examination Held in the Month of', b.line4.static1X, b.line4Y, s.static.size, Infinity, s.static.size, 'left', 'exam label');
+    drawing.underline(fonts.certificate_regular, data.exam, b.line4.examValueStartX, b.line4Y, b.line4.examValueEndX - b.line4.examValueStartX, s.exam.size, s.exam.minSize, 'center', 'exam');
+    drawing.text(fonts.canterbury_regular, 'He/She Secured Grade', b.line4.static2X, b.line4Y, s.static.size, Infinity, s.static.size, 'left', 'grade label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.grade, b.line4.gradeValueStartX, b.line4Y, b.line4.gradeValueEndX - b.line4.gradeValueStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'grade');
+    drawing.text(fonts.canterbury_regular, 'His/Her', b.line5.static1X, b.line5Y, s.static.size, Infinity, s.static.size, 'left', 'pronoun label');
     drawing.text(fonts.canterbury_regular, 'C.G.P.A', b.line5.cgpaLabelX, b.line5Y, s.static.size, Infinity, s.static.size, 'left', 'cgpa label');
-    drawing.underline(fonts.monotype_corsiva_regular, data.cgpa, b.line5.cgpaX, b.line5Y, b.line5.cgpaWidth, s.dynamic.size, s.dynamic.minSize, 'center', 'cgpa');
-    drawing.text(fonts.canterbury_regular, 'on a scale of 4.00 .', b.line5.scaleX, b.line5Y, s.static.size, Infinity, s.static.size, 'left', 'scale label');
+    drawing.underline(fonts.monotype_corsiva_regular, data.cgpa, b.line5.cgpaStartX, b.line5Y, b.line5.cgpaEndX - b.line5.cgpaStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'cgpa');
+    drawing.text(fonts.canterbury_regular, 'on a scale of 4.00 .', b.line5.static2X, b.line5Y, s.static.size, b.line5.static2EndX - b.line5.static2X, s.static.size, 'left', 'scale label');
     drawing.text(fonts.calibri_regular, `Date of Publication of Result: ${data.publicationDate}${data.publicationDate ? '.' : ''}`, f.publicationX, f.publicationY, s.footer.size, Infinity, s.footer.size, 'left', 'publication date');
     drawing.text(fonts.calibri_regular, `Date of Issue: ${data.issueDate}${data.issueDate ? '.' : ''}`, f.issueX, f.issueY, s.footer.size, Infinity, s.footer.size, 'left', 'issue date');
     drawing.line({ x: f.comparedLine.startX, y: f.comparedLine.y }, { x: f.comparedLine.endX, y: f.comparedLine.y }, 'compared signature guide');
@@ -180,7 +180,7 @@ class CertificatePrintPdfService {
     const bytes = await doc.save({ useObjectStreams: false });
     if (bytes.length < 1000) throw new CertificatePrintError('Certificate print generation produced an unexpectedly small PDF.', 'EMPTY_PDF');
     const diagnostics = { page: { ...config.page }, globalOffset: { ...config.globalOffset }, ink: { r: 0, g: 0, b: 0, opacity: 1 }, fonts: embedded.status,
-      registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX,
+      bodyBlock: b, registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX,
         sessionLabelWidth, sessionUnderlineStartX },
       textDrawCount: drawing.operations.text.length, lineDrawCount: drawing.operations.lines.length,
       coordinates: drawing.operations, pdfByteLength: bytes.length };
