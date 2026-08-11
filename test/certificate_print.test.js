@@ -88,7 +88,7 @@ test('static labels and guides render when every optional value is null', async 
   const output = await Service.generate({ ...sample, reg_no:null, exam_month:null, exam_year:null,
     session:null, passing_year:null, cgpa:null, result_publish_date:null });
   const drawn = output.diagnostics.coordinates.text.map(operation => operation.value);
-  for (const label of ['Registration No.', 'This Is To Certify That', 'C.G.P.A', 'Compared by',
+  for (const label of ['Registration No.', 'This Is To Certify That', 'His/Her C.G.P.A', 'Compared by',
     'Deputy / Controller of Examinations']) assert.ok(drawn.includes(label));
   assert.ok(output.diagnostics.coordinates.lines.some(operation => operation.field === 'registration value guide'));
 });
@@ -111,9 +111,9 @@ test('certificate body uses one shared justified coordinate system', async () =>
   assert.deepEqual({ leftX: body.leftX, rightX: body.rightX, staticDynamicGap: body.staticDynamicGap },
     { leftX: 82, rightX: 765, staticDynamicGap: 10 });
   assert.deepEqual([body.line1.staticX, body.line2.staticX, body.line3.staticX,
-    body.line4.static1X, body.line5.static1X], Array(5).fill(body.leftX));
+    body.line4.static1X, body.line5.leftTextX], Array(5).fill(body.leftX));
   assert.deepEqual([body.line1.valueEndX, body.line2.motherEndX, body.line3.valueEndX,
-    body.line4.gradeValueEndX, body.line5.static2EndX], Array(5).fill(body.rightX));
+    body.line4.gradeValueEndX, body.line5.rightTextEndX], Array(5).fill(body.rightX));
   assert.deepEqual([body.line1Y - body.line2Y, body.line2Y - body.line3Y,
     body.line3Y - body.line4Y, body.line4Y - body.line5Y], Array(4).fill(37.5));
 
@@ -124,9 +124,32 @@ test('certificate body uses one shared justified coordinate system', async () =>
   assert.equal(guides['mother guide'].end.x, body.rightX);
   assert.equal(guides['course guide'].end.x, body.rightX);
   assert.equal(guides['grade guide'].end.x, body.rightX);
-  assert.equal(guides['cgpa guide'].start.x, body.line5.cgpaStartX);
-  assert.equal(guides['cgpa guide'].end.x, body.line5.cgpaEndX);
+  assert.equal(guides['cgpa guide'].start.x, body.line5.cgpaUnderlineStartX);
+  assert.equal(guides['cgpa guide'].end.x, body.line5.cgpaUnderlineEndX);
   assert.equal(output.diagnostics.bodyBlock, body);
+});
+test('CGPA line uses fixed, baseline-aligned segments and a value-independent guide', async () => {
+  const body = config.bodyBlock;
+  const output = await Service.generate({ ...sample, cgpa:'4.00' });
+  const text = output.diagnostics.coordinates.text;
+  const left = text.find(item => item.field === 'cgpa left label');
+  const value = text.find(item => item.field === 'cgpa');
+  const right = text.find(item => item.field === 'scale label');
+  const guide = output.diagnostics.coordinates.lines.find(item => item.field === 'cgpa guide');
+  assert.deepEqual([left.value, value.value, right.value],
+    ['His/Her C.G.P.A', '4.00', 'on a scale of 4.00 .']);
+  assert.deepEqual([left.x, value.x, right.x],
+    [body.line5.leftTextX, body.line5.cgpaValueX, body.line5.rightTextX]);
+  assert.deepEqual([left.y, value.y, right.y], Array(3).fill(body.line5Y));
+  assert.deepEqual([left.size, value.size, right.size], [20, 20, 20]);
+  assert.ok(guide.start.x < value.x);
+  assert.ok(guide.end.x > value.x);
+
+  const blank = await Service.generate({ ...sample, cgpa:null });
+  assert.equal(blank.diagnostics.coordinates.text.some(item => item.field === 'cgpa'), false);
+  assert.ok(blank.diagnostics.coordinates.lines.some(item => item.field === 'cgpa guide'));
+  assert.ok(blank.diagnostics.coordinates.text.some(item => item.field === 'cgpa left label'));
+  assert.ok(blank.diagnostics.coordinates.text.some(item => item.field === 'scale label'));
 });
 test('session guide starts immediately after its label while values remain aligned', async () => {
   const block = config.registrationSessionBlock;
