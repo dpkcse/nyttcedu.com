@@ -83,7 +83,7 @@ test('layout fixes font mappings and separate bold ampersand', () => {
   assert.equal(config.styles.static.font, 'canterbury_regular');
   assert.equal(config.styles.exam.font, 'certificate_regular');
 });
-test('registration and session rows share one aligned label and value-line structure', async () => {
+test('session guide starts immediately after its label while values remain aligned', async () => {
   const block = config.registrationSessionBlock;
   assert.equal(block.underlineStartX - block.labelX, 112);
   assert.equal(block.underlineEndX, 780);
@@ -102,7 +102,8 @@ test('registration and session rows share one aligned label and value-line struc
   assert.equal(sessionLabel.value, 'Session.');
   assert.equal(registrationLabel.x, sessionLabel.x);
   assert.equal(registrationLabel.glyphSafe, true);
-  assert.equal(registrationLine.start.x, sessionLine.start.x);
+  assert.equal(sessionLine.start.x, sessionLabel.x + resolvedBlock.sessionLabelWidth);
+  assert.equal(sessionLine.start.x, resolvedBlock.sessionUnderlineStartX);
   assert.equal(registrationLine.end.x, sessionLine.end.x);
   assert.equal(registrationLine.start.x, MINIMUM_SHARED_VALUE_X);
   assert.equal(registrationLine.end.x, block.underlineEndX);
@@ -115,6 +116,7 @@ test('registration and session rows share one aligned label and value-line struc
   assert.equal(sessionValue.value, 'Sep to Dec 2024');
   assert.equal(resolvedBlock.registrationLabelWidth, REGISTRATION_LABEL_WIDTH);
   assert.equal(resolvedBlock.minimumSharedValueX, MINIMUM_SHARED_VALUE_X);
+  assert.ok(sessionLine.start.x < registrationLine.start.x);
   assert.equal(resolvedBlock.valueX, resolvedBlock.underlineStartX);
   assert.equal(output.data.registration, sample.reg_no);
   assert.equal(output.data.session, 'Sep to Dec 2024');
