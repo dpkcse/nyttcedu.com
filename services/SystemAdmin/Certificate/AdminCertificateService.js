@@ -1,5 +1,6 @@
 var _ = require("lodash");
 var moment = require('moment');
+var crypto = require('crypto');
 var adminCertiModels = require("../../../models/system_admin/admin_certificate");
 var commonModels = require("../../../models/common");
 // const CommonService = require("../../services/Common/CommonService");
@@ -83,6 +84,7 @@ class AdminCertificateService {
 
     async SaveOldWayCertificateService(postData) {
       try {
+        postData.verification_token = crypto.randomBytes(32).toString('hex');
         // First check serino already exist or not?
         let data = {
           s_name : '',

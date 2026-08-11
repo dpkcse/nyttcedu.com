@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title><%= title %> :: NYTTC</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f3f7fb;color:#17324d;font:16px/1.45 Arial,sans-serif}.page{width:min(720px,calc(100% - 24px));margin:28px auto;background:#fff;border-radius:10px;box-shadow:0 5px 24px rgba(22,60,92,.12);overflow:hidden}.header{text-align:center;padding:28px 20px 20px}.status{display:inline-block;padding:7px 15px;border-radius:18px;background:#e7f7ed;color:#18733c;font-weight:700}.photo{display:block;width:120px;height:150px;object-fit:cover;margin:20px auto 14px;border:1px solid #c8d8e6;border-radius:4px}.course{margin:18px 0 4px;font-size:21px}.serial{margin:5px 0;color:#587086;font-size:14px}.details{width:100%;border-collapse:collapse}.details tr:nth-child(odd){background:#edf7ff}.details tr:nth-child(even){background:#f8fbfe}.details th,.details td{padding:13px 20px;text-align:left;vertical-align:top;border-top:1px solid #deebf5}.details th{width:40%;font-weight:700}.not-found{text-align:center;padding:55px 24px}.not-found h1{font-size:25px}.not-found p{color:#60758a}@media(max-width:420px){.page{width:100%;margin:0;min-height:100vh;border-radius:0}.header{padding:22px 14px 16px}.details th,.details td{padding:11px 12px;font-size:14px}.details th{width:42%}.course{font-size:18px}.photo{width:104px;height:130px}}
+  </style>
+</head>
+<body>
+<main class="page">
+<% if (certificate) { const value = v => (v === null || v === undefined || String(v).trim() === '' || /^(null|undefined|n\/a)$/i.test(String(v).trim())) ? '—' : v; %>
+  <header class="header">
+    <div class="status">✓ Verified Certificate</div>
+    <% if (certificate.photo_url) { %><img class="photo" src="<%= certificate.photo_url %>" alt="Student photo"><% } %>
+    <h1 class="course"><%= value(certificate.course_title) %></h1>
+    <p class="serial">Certificate Serial No: <%= value(certificate.serial_no) %></p>
+  </header>
+  <table class="details" aria-label="Certificate information"><tbody>
+    <% [['Session',certificate.session],['Passing Year',certificate.passing_year],['Technology Name',certificate.course_title],['Roll No',certificate.roll_no],['Registration No',certificate.registration_no],['Name',certificate.s_name],["Father's Name",certificate.f_name],["Mother's Name",certificate.m_name],['Institute Name',certificate.institute_name],['Course Duration',certificate.course_duration],['CGPA',certificate.cgpa]].forEach(row => { %>
+      <tr><th scope="row"><%= row[0] %></th><td><%= value(row[1]) %></td></tr>
+    <% }) %>
+  </tbody></table>
+<% } else { %>
+  <section class="not-found"><h1>Certificate Not Found</h1><p>Certificate verification failed. The link may be invalid or the certificate is not approved.</p></section>
+<% } %>
+</main>
+</body></html>
