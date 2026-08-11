@@ -34,6 +34,17 @@ var self = (module.exports = {
 		}
 	},
 
+	VerifyCertificateByToken : async function (req, res, next) {
+		try {
+			const service = new CertificationService();
+			const found = await service.GetResultInfoByTokenService(req.params.token);
+			return res.status(found.status ? 200 : 404).render('front_view/certificate_public_verify', {
+				title: found.status ? 'Verified Certificate' : 'Certificate Not Found',
+				certificate: found.status ? found.result : null
+			});
+		} catch (err) { return next(err); }
+	},
+
 	SearchCertificateInfo : async function (req, res, next) {
 		try {
 			let serial_no = req.body.serial_no.trim();

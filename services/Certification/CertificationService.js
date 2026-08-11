@@ -6,6 +6,23 @@ class CertificationService {
       this.CERT_MODELS = certification_models;
     }
 
+    async GetResultInfoByTokenService(token) {
+      token = String(token || '').trim();
+      if (!/^[a-f0-9]{64}$/.test(token)) return { status: false };
+      const found = await this.CERT_MODELS.GetResultInfoByTokenModel(token);
+      if (!found.status || found.result.length !== 1 || found.result[0].is_approved != 1) return { status: false };
+      const row = found.result[0];
+      const photoPath = String(row.photo_path || '').replace(/\\/g, '/').replace(/^\/+/, '');
+      const safePhoto = /^uploads\/students\/photos\/\d+\/[a-zA-Z0-9._-]+$/.test(photoPath);
+      return { status: true, result: {
+        serial_no: row.serial_no, s_name: row.s_name, f_name: row.f_name, m_name: row.m_name,
+        session: row.session, passing_year: row.passing_year, course_title: row.course_title,
+        roll_no: row.roll_no, registration_no: row.reg_no, course_duration: row.course_duration,
+        institute_name: row.institute_name || process.env.INSTITUTE_NAME,
+        cgpa: row.cgpa, photo_url: safePhoto ? `/${photoPath}` : ''
+      }};
+    }
+
     async GetResultInfoBySerialService(serial_no) {
       try {
         serial_no = String(serial_no || '').trim();

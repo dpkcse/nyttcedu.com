@@ -6,12 +6,15 @@ const PUBLIC_QR_DIR = '/uploads/certificates/qr';
 const QR_DIR = path.join(process.cwd(), 'public', 'uploads', 'certificates', 'qr');
 
 class CertificateQrService {
-  static getVerificationUrl(serialNo) {
-    const baseUrl = process.env.PUBLIC_SITE_URL || 'https://nyttcedu.com';
-    return `${baseUrl.replace(/\/$/, '')}/certification/verify/${encodeURIComponent(serialNo)}`;
+  static getVerificationUrl(verificationToken) {
+    const token = String(verificationToken || '').trim();
+    if (!/^[a-f0-9]{64}$/.test(token)) throw new Error('Certificate verification token is missing or invalid.');
+    const baseUrl = process.env.APP_URL || process.env.PUBLIC_SITE_URL;
+    if (!baseUrl) throw new Error('APP_URL must be configured before certificate QR generation.');
+    return `${baseUrl.replace(/\/$/, '')}/certificate/verify/${encodeURIComponent(token)}`;
   }
 
-  static async generate(serialNo) {
+  static async generate(serialNo, verificationToken) {
     const safeSerial = String(serialNo || '').replace(/[^a-zA-Z0-9_-]/g, '');
     if (!safeSerial) {
       throw new Error('Invalid certificate serial number for QR generation.');
@@ -21,7 +24,7 @@ class CertificateQrService {
     const fileName = `qr-${safeSerial}.png`;
     const absolutePath = path.join(QR_DIR, fileName);
     const publicPath = `${PUBLIC_QR_DIR}/${fileName}`;
-    const verificationUrl = CertificateQrService.getVerificationUrl(safeSerial);
+    const verificationUrl = CertificateQrService.getVerificationUrl(verificationToken);
 
     await QRCode.toFile(absolutePath, verificationUrl, {
       type: 'png',

@@ -405,7 +405,7 @@ class CertificatePdfService {
       calibriItalicFont
     };
     await fs.promises.mkdir(GENERATED_DIR, { recursive: true });
-    const qr = await CertificateQrService.generate(safeSerial);
+    const qr = await CertificateQrService.generate(safeSerial, certificate.verification_token);
     const layout = CERTIFICATE_LAYOUT;
     const studentName = cleanValue(certificate.s_name);
     const parentNames = buildParentDisplay(certificate.f_name+' ', certificate.m_name+' ');

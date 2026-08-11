@@ -10,11 +10,12 @@ const express = require('express');
 const connectLivereload = require('connect-livereload');
 const http = require('node:http');
 const liveReloadOptions = require('../config/live_reload');
+process.env.APP_URL = 'https://nyttcedu.com';
 
 const REGISTRATION_LABEL_WIDTH = 104.890625;
 const MINIMUM_SHARED_VALUE_X = 631.890625;
 
-const sample = { id:7, serial_no:'50188/256517', reg_no:'50188/256517', session:'July 2023 to Dec 2025', s_name:'Mohsina Akter Rukshat', f_name:'Mohsin', m_name:'Mst. Robena Akter Ria', course_title:'Diploma in Information Technology', course_duration:'2.5 Years', exam_month:'Dec', exam_year:'2025', result:'A', cgpa:'3.58', result_publish_date:'2026-01-23', issue_date:'2026-02-09', is_approved:1, is_received:0, certificate_pdf_path:'/old.pdf' };
+const sample = { id:7, serial_no:'50188/256517', verification_token:'a'.repeat(64), reg_no:'50188/256517', session:'July 2023 to Dec 2025', s_name:'Mohsina Akter Rukshat', f_name:'Mohsin', m_name:'Mst. Robena Akter Ria', course_title:'Diploma in Information Technology', course_duration:'2.5 Years', exam_month:'Dec', exam_year:'2025', result:'A', cgpa:'3.58', result_publish_date:'2026-01-23', issue_date:'2026-02-09', is_approved:1, is_received:0, certificate_pdf_path:'/old.pdf' };
 
 test('formatters produce official display values and safe blanks', () => {
   const data = formatter.mapCertificate(sample);
@@ -70,7 +71,7 @@ test('footer QR is centered in the gap between unchanged signature blocks', asyn
   assert.ok(footer.footerQr.x >= footer.comparedLine.endX);
   assert.ok(footer.footerQr.x + footer.footerQr.size <= footer.controllerLine.startX);
   assert.equal(output.diagnostics.footerQr.verificationUrl,
-    'https://nyttcedu.com/certification/verify/50188%2F256517');
+    `https://nyttcedu.com/certificate/verify/${'a'.repeat(64)}`);
 });
 test('static labels and guides render when every optional value is null', async () => {
   const output = await Service.generate({ ...sample, reg_no:null, exam_month:null, exam_year:null,
