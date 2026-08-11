@@ -134,12 +134,15 @@ class CertificatePrintPdfService {
       valueX: minimumSharedValueX,
       underlineStartX: minimumSharedValueX,
     };
+    const sessionLabelWidth = fonts.calibri_regular.widthOfTextAtSize('Session.', s.meta.size);
+    const sessionUnderlineStartX = r.labelX + sessionLabelWidth;
 
     // Guides are independent of nullable data, followed by static and dynamic text.
     const drawRegistrationSessionRow = (label, value, y, field) => {
+      const underlineStartX = field === 'session' ? sessionUnderlineStartX : r.underlineStartX;
       drawing.safeTextRun(fonts.calibri_regular, label, r.labelX, y, s.meta.size, `${field} label`);
       drawing.line(
-        { x: r.underlineStartX, y: y - r.underlineOffsetY },
+        { x: underlineStartX, y: y - r.underlineOffsetY },
         { x: r.underlineEndX, y: y - r.underlineOffsetY },
         `${field} value guide`
       );
@@ -177,7 +180,8 @@ class CertificatePrintPdfService {
     const bytes = await doc.save({ useObjectStreams: false });
     if (bytes.length < 1000) throw new CertificatePrintError('Certificate print generation produced an unexpectedly small PDF.', 'EMPTY_PDF');
     const diagnostics = { page: { ...config.page }, globalOffset: { ...config.globalOffset }, ink: { r: 0, g: 0, b: 0, opacity: 1 }, fonts: embedded.status,
-      registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX },
+      registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX,
+        sessionLabelWidth, sessionUnderlineStartX },
       textDrawCount: drawing.operations.text.length, lineDrawCount: drawing.operations.lines.length,
       coordinates: drawing.operations, pdfByteLength: bytes.length };
     if (Number(certificate.id) === 11031 && process.env.CERTIFICATE_PRINT_DEBUG === 'true') {
