@@ -37,13 +37,17 @@ module.exports = Object.freeze({
     underlineOffsetY: 4.5,
     labelToLineGap: 7,
   },
-  body: {
+  bodyBlock: {
+    leftX: 82, rightX: 765, staticDynamicGap: 10,
     line1Y: 324, line2Y: 286.5, line3Y: 249, line4Y: 211.5, line5Y: 174,
-    line1: { labelX: 115, valueX: 315, valueWidth: 450 },
-    line2: { labelX: 115, fatherX: 270, fatherWidth: 145, ampersandX: 432, motherX: 463, motherWidth: 302 },
-    line3: { labelX: 115, valueX: 405, valueWidth: 360 },
-    line4: { labelX: 82, examX: 350, examWidth: 92, gradeLabelX: 460, gradeX: 660, gradeWidth: 105 },
-    line5: { hisX: 155, cgpaLabelX: 225, cgpaX: 320, cgpaWidth: 95, scaleX: 435 },
+    line1: { staticX: 82, valueStartX: 276, valueEndX: 765 },
+    line2: { staticX: 82, fatherStartX: 220, fatherEndX: 464, ampersandX: 478,
+      motherStartX: 507, motherEndX: 765 },
+    line3: { staticX: 82, valueStartX: 360, valueEndX: 765 },
+    line4: { static1X: 82, examValueStartX: 346, examValueEndX: 446, static2X: 458,
+      gradeValueStartX: 648, gradeValueEndX: 765 },
+    line5: { static1X: 82, cgpaLabelX: 150, cgpaStartX: 232, cgpaEndX: 609,
+      static2X: 619.62, static2EndX: 765 },
   },
   footer: {
     publicationX: 82, publicationY: 112, issueX: 82, issueY: 94,

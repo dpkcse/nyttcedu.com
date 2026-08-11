@@ -83,6 +83,28 @@ test('layout fixes font mappings and separate bold ampersand', () => {
   assert.equal(config.styles.static.font, 'canterbury_regular');
   assert.equal(config.styles.exam.font, 'certificate_regular');
 });
+test('certificate body uses one shared justified coordinate system', async () => {
+  const body = config.bodyBlock;
+  assert.deepEqual({ leftX: body.leftX, rightX: body.rightX, staticDynamicGap: body.staticDynamicGap },
+    { leftX: 82, rightX: 765, staticDynamicGap: 10 });
+  assert.deepEqual([body.line1.staticX, body.line2.staticX, body.line3.staticX,
+    body.line4.static1X, body.line5.static1X], Array(5).fill(body.leftX));
+  assert.deepEqual([body.line1.valueEndX, body.line2.motherEndX, body.line3.valueEndX,
+    body.line4.gradeValueEndX, body.line5.static2EndX], Array(5).fill(body.rightX));
+  assert.deepEqual([body.line1Y - body.line2Y, body.line2Y - body.line3Y,
+    body.line3Y - body.line4Y, body.line4Y - body.line5Y], Array(4).fill(37.5));
+
+  const output = await Service.generate(sample);
+  const guides = Object.fromEntries(output.diagnostics.coordinates.lines
+    .filter(item => item.field.endsWith(' guide')).map(item => [item.field, item]));
+  assert.equal(guides['student guide'].end.x, body.rightX);
+  assert.equal(guides['mother guide'].end.x, body.rightX);
+  assert.equal(guides['course guide'].end.x, body.rightX);
+  assert.equal(guides['grade guide'].end.x, body.rightX);
+  assert.equal(guides['cgpa guide'].start.x, body.line5.cgpaStartX);
+  assert.equal(guides['cgpa guide'].end.x, body.line5.cgpaEndX);
+  assert.equal(output.diagnostics.bodyBlock, body);
+});
 test('session guide starts immediately after its label while values remain aligned', async () => {
   const block = config.registrationSessionBlock;
   assert.equal(block.underlineStartX - block.labelX, 112);
