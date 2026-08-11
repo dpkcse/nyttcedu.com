@@ -174,7 +174,18 @@ class CertificatePrintPdfService {
     drawing.line({ x: f.comparedLine.startX, y: f.comparedLine.y }, { x: f.comparedLine.endX, y: f.comparedLine.y }, 'compared signature guide');
     drawing.line({ x: f.controllerLine.startX, y: f.controllerLine.y }, { x: f.controllerLine.endX, y: f.controllerLine.y }, 'controller signature guide');
     drawing.text(fonts.calibri_italic, 'Compared by', f.comparedLine.startX, f.comparedCaptionY, s.signature.size, f.comparedLine.endX - f.comparedLine.startX, s.signature.minSize, 'center', 'compared caption');
-    drawing.text(fonts.calibri_italic, 'Deputy / Controller of Examinations', f.controllerLine.startX, f.controllerCaptionY, s.signature.size, f.controllerLine.endX - f.controllerLine.startX, s.signature.minSize, 'center', 'controller caption');
+    const controllerCaption = 'Deputy / Controller of Examinations';
+    const controllerCaptionSize = 15;
+    const controllerCaptionWidth = fonts.calibri_italic.widthOfTextAtSize(controllerCaption, controllerCaptionSize);
+    const controllerSignatureCenterX = (f.controllerLine.startX + f.controllerLine.endX) / 2;
+    const controllerCaptionX = controllerSignatureCenterX - controllerCaptionWidth / 2;
+    const controllerCaptionPoint = offset({ x: controllerCaptionX, y: f.controllerCaptionY });
+    page.drawText(controllerCaption, {
+      ...controllerCaptionPoint, font: fonts.calibri_italic, size: controllerCaptionSize, color: BLACK, opacity: 1,
+    });
+    drawing.operations.text.push({ field: 'controller caption', value: controllerCaption,
+      x: controllerCaptionPoint.x, y: controllerCaptionPoint.y, size: controllerCaptionSize,
+      width: controllerCaptionWidth, textRuns: 1, align: 'center' });
     const verificationUrl = CertificateQrService.getVerificationUrl(certificate.verification_token);
     const qrBuffer = await QRCode.toBuffer(verificationUrl, {
       type: 'png', errorCorrectionLevel: 'M', margin: 1, width: 232,

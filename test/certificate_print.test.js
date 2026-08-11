@@ -73,6 +73,17 @@ test('footer QR is centered in the gap between unchanged signature blocks', asyn
   assert.equal(output.diagnostics.footerQr.verificationUrl,
     `https://nyttcedu.com/certificate/verify/${'a'.repeat(64)}`);
 });
+test('controller caption is one centered Calibri Italic 15 pt text run', async () => {
+  const output = await Service.generate(sample);
+  const caption = output.diagnostics.coordinates.text.filter(item => item.field === 'controller caption');
+  assert.equal(caption.length, 1);
+  assert.equal(caption[0].value, 'Deputy / Controller of Examinations');
+  assert.equal(caption[0].size, 15);
+  assert.equal(caption[0].textRuns, 1);
+  assert.equal(caption[0].align, 'center');
+  assert.equal(caption[0].x + caption[0].width / 2,
+    (config.footer.controllerLine.startX + config.footer.controllerLine.endX) / 2);
+});
 test('static labels and guides render when every optional value is null', async () => {
   const output = await Service.generate({ ...sample, reg_no:null, exam_month:null, exam_year:null,
     session:null, passing_year:null, cgpa:null, result_publish_date:null });
