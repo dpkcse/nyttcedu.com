@@ -7,6 +7,10 @@ const numberFromEnv = (name) => {
   return Number.isFinite(value) ? value : 0;
 };
 
+const comparedSignatureEndX = 455;
+const controllerSignatureStartX = 540;
+const footerQrSize = 58;
+
 // PDF coordinates are points (72 points = 1 inch), measured from the bottom-left.
 module.exports = Object.freeze({
   page: { width: 842, height: 595, orientation: 'landscape', physical: 'approximately A4 landscape' },
@@ -51,7 +55,13 @@ module.exports = Object.freeze({
   },
   footer: {
     publicationX: 82, publicationY: 112, issueX: 82, issueY: 94,
-    comparedLine: { startX: 330, endX: 455, y: 112 }, comparedCaptionY: 87,
-    controllerLine: { startX: 540, endX: 760, y: 112 }, controllerCaptionY: 87,
+    comparedLine: { startX: 330, endX: comparedSignatureEndX, y: 112 }, comparedCaptionY: 87,
+    controllerLine: { startX: controllerSignatureStartX, endX: 760, y: 112 }, controllerCaptionY: 87,
+    footerQr: {
+      // Center the square in the actual gap between the two signature blocks.
+      x: (comparedSignatureEndX + controllerSignatureStartX - footerQrSize) / 2,
+      y: 76,
+      size: footerQrSize,
+    },
   },
 });

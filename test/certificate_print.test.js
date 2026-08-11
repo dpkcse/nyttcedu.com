@@ -41,11 +41,11 @@ test('missing font produces controlled error without absolute path disclosure', 
 test('invalid font produces controlled error', async () => {
   await assert.rejects(Service.validateFonts({ ...config.fonts, calibri_regular:__filename }), error => error.code === 'INVALID_FONT');
 });
-test('text-only PDF has no image object and retains blank missing fields', async () => {
+test('PDF contains only the footer QR image and retains blank missing fields', async () => {
   const output = await Service.generate({ ...sample, reg_no:null, cgpa:undefined, result_publish_date:'N/A' });
   const pdfBuffer = Buffer.from(output.bytes);
   assert.match(pdfBuffer.subarray(0,8).toString(), /%PDF-/);
-  assert.doesNotMatch(pdfBuffer.toString('latin1'), /\/Subtype\s*\/Image/);
+  assert.match(pdfBuffer.toString('latin1'), /\/Subtype\s*\/Image/);
   assert.equal(output.data.registration, '');
   assert.equal(output.data.cgpa, '');
   assert.equal(output.data.publicationDate, '');
@@ -60,6 +60,17 @@ test('text-only PDF has no image object and retains blank missing fields', async
       assert.ok(point.y >= 0 && point.y <= config.page.height, `${operation.field} y is on-page`);
     }
   }
+});
+test('footer QR is centered in the gap between unchanged signature blocks', async () => {
+  const output = await Service.generate(sample);
+  const { footer } = config;
+  assert.equal(footer.footerQr.size, 58);
+  assert.equal(footer.footerQr.x + footer.footerQr.size / 2,
+    (footer.comparedLine.endX + footer.controllerLine.startX) / 2);
+  assert.ok(footer.footerQr.x >= footer.comparedLine.endX);
+  assert.ok(footer.footerQr.x + footer.footerQr.size <= footer.controllerLine.startX);
+  assert.equal(output.diagnostics.footerQr.verificationUrl,
+    'https://nyttcedu.com/certification/verify/50188%2F256517');
 });
 test('static labels and guides render when every optional value is null', async () => {
   const output = await Service.generate({ ...sample, reg_no:null, exam_month:null, exam_year:null,

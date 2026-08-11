@@ -4,8 +4,10 @@ const fs = require('fs');
 const path = require('path');
 const { PDFDocument, rgb, StandardFonts } = require('pdf-lib');
 const fontkit = require('@pdf-lib/fontkit');
+const QRCode = require('qrcode');
 const config = require('../../../config/certificate_print');
 const formatter = require('./CertificatePrintFormatter');
+const CertificateQrService = require('./CertificateQrService');
 
 class CertificatePrintError extends Error {
   constructor(message, code = 'CERTIFICATE_PRINT_ERROR') {
@@ -173,6 +175,13 @@ class CertificatePrintPdfService {
     drawing.line({ x: f.controllerLine.startX, y: f.controllerLine.y }, { x: f.controllerLine.endX, y: f.controllerLine.y }, 'controller signature guide');
     drawing.text(fonts.calibri_italic, 'Compared by', f.comparedLine.startX, f.comparedCaptionY, s.signature.size, f.comparedLine.endX - f.comparedLine.startX, s.signature.minSize, 'center', 'compared caption');
     drawing.text(fonts.calibri_italic, 'Deputy / Controller of Examinations', f.controllerLine.startX, f.controllerCaptionY, s.signature.size, f.controllerLine.endX - f.controllerLine.startX, s.signature.minSize, 'center', 'controller caption');
+    const verificationUrl = CertificateQrService.getVerificationUrl(data.serial || certificate.id);
+    const qrBuffer = await QRCode.toBuffer(verificationUrl, {
+      type: 'png', errorCorrectionLevel: 'M', margin: 1, width: 232,
+    });
+    const qrImage = await doc.embedPng(qrBuffer);
+    page.drawImage(qrImage, { x: f.footerQr.x + config.globalOffset.x, y: f.footerQr.y + config.globalOffset.y,
+      width: f.footerQr.size, height: f.footerQr.size });
     drawProof(page, helvetica, drawing, certificate.id);
 
     if (drawing.operations.text.length === 0) throw new CertificatePrintError('Certificate print generation produced zero text draw operations.', 'EMPTY_PDF');
@@ -180,7 +189,7 @@ class CertificatePrintPdfService {
     const bytes = await doc.save({ useObjectStreams: false });
     if (bytes.length < 1000) throw new CertificatePrintError('Certificate print generation produced an unexpectedly small PDF.', 'EMPTY_PDF');
     const diagnostics = { page: { ...config.page }, globalOffset: { ...config.globalOffset }, ink: { r: 0, g: 0, b: 0, opacity: 1 }, fonts: embedded.status,
-      bodyBlock: b, registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX,
+      bodyBlock: b, footerQr: { ...f.footerQr, verificationUrl }, registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX,
         sessionLabelWidth, sessionUnderlineStartX },
       textDrawCount: drawing.operations.text.length, lineDrawCount: drawing.operations.lines.length,
       coordinates: drawing.operations, pdfByteLength: bytes.length };
