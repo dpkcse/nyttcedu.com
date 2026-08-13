@@ -138,8 +138,7 @@ test('long fields fit independently without wrapping or extra pages', async () =
   const output = await Service.generate({ ...sample, s_name:'A Very Long Student Name '.repeat(12), course_title:'Extremely Long Course '.repeat(15) });
   assert.ok(output.bytes.length > 1000);
 });
-test('layout fixes font mappings and separate bold ampersand', () => {
-  assert.deepEqual(config.styles.ampersand, { font:'calibri_bold', size:22 });
+test('layout fixes font mappings', () => {
   assert.equal(config.styles.static.font, 'canterbury_regular');
   assert.equal(config.styles.exam.font, 'certificate_regular');
 });
@@ -147,9 +146,9 @@ test('certificate body uses one shared justified coordinate system', async () =>
   const body = config.bodyBlock;
   assert.deepEqual({ leftX: body.leftX, rightX: body.rightX, staticDynamicGap: body.staticDynamicGap },
     { leftX: 82, rightX: 765, staticDynamicGap: 10 });
-  assert.deepEqual([body.line1.staticX, body.line2.staticX, body.line3.staticX,
+  assert.deepEqual([body.line1.staticX, body.line2.labelX, body.line3.staticX,
     body.line4.static1X, body.line5.leftTextX], Array(5).fill(body.leftX));
-  assert.deepEqual([body.line1.valueEndX, body.line2.motherEndX, body.line3.valueEndX,
+  assert.deepEqual([body.line1.valueEndX, body.line2.combinedEndX, body.line3.valueEndX,
     body.line4.gradeValueEndX, body.line5.rightTextEndX], Array(5).fill(body.rightX));
   assert.deepEqual([body.line1Y - body.line2Y, body.line2Y - body.line3Y,
     body.line3Y - body.line4Y, body.line4Y - body.line5Y], Array(4).fill(37.5));
@@ -158,14 +157,15 @@ test('certificate body uses one shared justified coordinate system', async () =>
   const guides = Object.fromEntries(output.diagnostics.coordinates.lines
     .filter(item => item.field.endsWith(' guide')).map(item => [item.field, item]));
   assert.equal(guides['student guide'].end.x, body.rightX);
-  assert.equal(guides['mother guide'].end.x, body.rightX);
+  assert.equal(guides['parents guide'].start.x, body.line2.combinedStartX);
+  assert.equal(guides['parents guide'].end.x, body.rightX);
   assert.equal(guides['course guide'].end.x, body.rightX);
   assert.equal(guides['grade guide'].end.x, body.rightX);
-  assert.equal(guides['cgpa guide'].start.x, body.line5.cgpaUnderlineStartX);
-  assert.equal(guides['cgpa guide'].end.x, body.line5.cgpaUnderlineEndX);
+  assert.equal(guides['cgpa guide'].start.x, output.diagnostics.cgpaRow.cgpaUnderlineStartX);
+  assert.equal(guides['cgpa guide'].end.x, output.diagnostics.cgpaRow.cgpaUnderlineEndX);
   assert.equal(output.diagnostics.bodyBlock, body);
 });
-test('CGPA line uses fixed, baseline-aligned segments and a value-independent guide', async () => {
+test('CGPA line uses a short value-width guide and a clean gap before the scale text', async () => {
   const body = config.bodyBlock;
   const output = await Service.generate({ ...sample, cgpa:'4.00' });
   const text = output.diagnostics.coordinates.text;
@@ -176,17 +176,60 @@ test('CGPA line uses fixed, baseline-aligned segments and a value-independent gu
   assert.deepEqual([left.value, value.value, right.value],
     ['His/Her C.G.P.A', '4.00', 'on a scale of 4.00 .']);
   assert.deepEqual([left.x, value.x, right.x],
-    [body.line5.leftTextX, body.line5.cgpaValueX, body.line5.rightTextX]);
+    [body.line5.leftTextX, body.line5.cgpaValueX, output.diagnostics.cgpaRow.rightTextX]);
   assert.deepEqual([left.y, value.y, right.y], Array(3).fill(body.line5Y));
   assert.deepEqual([left.size, value.size, right.size], [20, 20, 20]);
   assert.ok(guide.start.x < value.x);
   assert.ok(guide.end.x > value.x);
+  assert.equal(guide.start.x, body.line5.cgpaValueX - body.line5.cgpaPaddingLeft);
+  assert.equal(guide.end.x, body.line5.cgpaValueX + output.diagnostics.cgpaRow.cgpaWidth
+    + body.line5.cgpaPaddingRight);
+  assert.equal(right.x - guide.end.x, body.line5.gapAfterCgpa);
+  assert.ok(guide.end.x - guide.start.x < 100);
 
   const blank = await Service.generate({ ...sample, cgpa:null });
   assert.equal(blank.diagnostics.coordinates.text.some(item => item.field === 'cgpa'), false);
   assert.ok(blank.diagnostics.coordinates.lines.some(item => item.field === 'cgpa guide'));
   assert.ok(blank.diagnostics.coordinates.text.some(item => item.field === 'cgpa left label'));
   assert.ok(blank.diagnostics.coordinates.text.some(item => item.field === 'scale label'));
+  assert.ok(blank.diagnostics.cgpaRow.cgpaUnderlineEndX
+    - blank.diagnostics.cgpaRow.cgpaUnderlineStartX < 100);
+  assert.equal(blank.diagnostics.cgpaRow.rightTextX
+    - blank.diagnostics.cgpaRow.cgpaUnderlineEndX, body.line5.gapAfterCgpa);
+});
+test('parent names and Monotype Corsiva ampersand form one compact underlined group', async () => {
+  const output = await Service.generate({ ...sample, f_name: 'Dulal Ray', m_name: 'Suniti Rani Ray' });
+  const row = output.diagnostics.parentRow;
+  const text = output.diagnostics.coordinates.text;
+  const father = text.find(item => item.field === 'father');
+  const ampersand = text.find(item => item.field === 'ampersand');
+  const mother = text.find(item => item.field === 'mother');
+  const guide = output.diagnostics.coordinates.lines.find(item => item.field === 'parents guide');
+
+  assert.deepEqual([father.value, ampersand.value, mother.value],
+    ['Dulal Ray', '&', 'Suniti Rani Ray']);
+  assert.deepEqual([father.y, ampersand.y, mother.y], Array(3).fill(config.bodyBlock.line2Y));
+  assert.deepEqual([father.size, ampersand.size, mother.size], Array(3).fill(row.parentSize));
+  assert.equal(ampersand.x, father.x + row.fatherWidth + row.sideGap);
+  assert.equal(mother.x, ampersand.x + row.ampWidth + row.sideGap);
+  assert.equal(guide.start.x, config.bodyBlock.line2.combinedStartX);
+  assert.equal(guide.end.x, config.bodyBlock.line2.combinedEndX);
+  assert.equal(guide.start.y, config.bodyBlock.line2.underlineY);
+  assert.equal(guide.end.y, config.bodyBlock.line2.underlineY);
+  assert.ok(mother.x + row.motherWidth <= config.bodyBlock.line2.combinedEndX);
+});
+test('long parent group shrinks together without wrapping or splitting its underline', async () => {
+  const output = await Service.generate({ ...sample,
+    f_name: 'A Very Long Father Name Used for Parent Row Fitting',
+    m_name: 'A Very Long Mother Name Used for Parent Row Fitting' });
+  const row = output.diagnostics.parentRow;
+  const runs = output.diagnostics.coordinates.text.filter(item =>
+    ['father', 'ampersand', 'mother'].includes(item.field));
+  const guides = output.diagnostics.coordinates.lines.filter(item => item.field === 'parents guide');
+  assert.equal(guides.length, 1);
+  assert.equal(row.parentSize < config.styles.dynamic.size, true);
+  assert.deepEqual(runs.map(item => item.y), Array(3).fill(config.bodyBlock.line2Y));
+  assert.ok(row.motherX + row.motherWidth <= config.bodyBlock.line2.combinedEndX);
 });
 test('session guide starts immediately after its label while values remain aligned', async () => {
   const block = config.registrationSessionBlock;

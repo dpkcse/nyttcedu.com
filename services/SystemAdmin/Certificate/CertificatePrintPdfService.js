@@ -157,27 +157,54 @@ class CertificatePrintPdfService {
     drawRegistrationSessionRow('Session.', data.session, r.row2Y, 'session');
     drawing.text(fonts.canterbury_regular, 'This Is To Certify That', b.line1.staticX, b.line1Y, s.static.size, Infinity, s.static.size, 'left', 'certify label');
     drawing.underline(fonts.monotype_corsiva_regular, data.student, b.line1.valueStartX, b.line1Y, b.line1.valueEndX - b.line1.valueStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'student');
-    drawing.text(fonts.canterbury_regular, 'Son/Daughter of', b.line2.staticX, b.line2Y, s.static.size, Infinity, s.static.size, 'left', 'parent label');
-    drawing.underline(fonts.monotype_corsiva_regular, data.father, b.line2.fatherStartX, b.line2Y, b.line2.fatherEndX - b.line2.fatherStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'father');
-    drawing.text(fonts.calibri_bold, '&', b.line2.ampersandX, b.line2Y - 1, s.ampersand.size, Infinity, s.ampersand.size, 'left', 'ampersand');
-    drawing.underline(fonts.monotype_corsiva_regular, data.mother, b.line2.motherStartX, b.line2Y, b.line2.motherEndX - b.line2.motherStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'mother');
+    drawing.text(fonts.canterbury_regular, 'Son/Daughter of', b.line2.labelX, b.line2Y,
+      s.static.size, Infinity, s.static.size, 'left', 'parent label');
+    drawing.line({ x: b.line2.combinedStartX, y: b.line2.underlineY },
+      { x: b.line2.combinedEndX, y: b.line2.underlineY }, 'parents guide');
+    const parentFont = fonts.monotype_corsiva_regular;
+    const parentValueWidth = b.line2.combinedEndX - b.line2.combinedStartX;
+    let parentSize = s.dynamic.size;
+    const parentWidthAtSize = size => parentFont.widthOfTextAtSize(data.father, size)
+      + parentFont.widthOfTextAtSize('&', size)
+      + parentFont.widthOfTextAtSize(data.mother, size)
+      + (b.line2.sideGap * 2);
+    while (parentSize > b.line2.minSize && parentWidthAtSize(parentSize) > parentValueWidth) {
+      parentSize = Math.max(b.line2.minSize, parentSize - 0.25);
+    }
+    const fatherWidth = parentFont.widthOfTextAtSize(data.father, parentSize);
+    const ampWidth = parentFont.widthOfTextAtSize('&', parentSize);
+    const motherWidth = parentFont.widthOfTextAtSize(data.mother, parentSize);
+    const fatherX = b.line2.combinedStartX;
+    const ampX = fatherX + fatherWidth + b.line2.sideGap;
+    const motherX = ampX + ampWidth + b.line2.sideGap;
+    drawing.text(parentFont, data.father, fatherX, b.line2Y, parentSize,
+      Infinity, parentSize, 'left', 'father');
+    drawing.text(parentFont, '&', ampX, b.line2Y, parentSize,
+      Infinity, parentSize, 'left', 'ampersand');
+    drawing.text(parentFont, data.mother, motherX, b.line2Y, parentSize,
+      Infinity, parentSize, 'left', 'mother');
     drawing.text(fonts.canterbury_regular, 'He/She successfully Completed The', b.line3.staticX, b.line3Y, s.static.size, Infinity, s.static.size, 'left', 'course label');
     drawing.underline(fonts.monotype_corsiva_regular, data.course, b.line3.valueStartX, b.line3Y, b.line3.valueEndX - b.line3.valueStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'course');
     drawing.text(fonts.canterbury_regular, 'Examination Held in the Month of', b.line4.static1X, b.line4Y, s.static.size, Infinity, s.static.size, 'left', 'exam label');
     drawing.underline(fonts.certificate_regular, data.exam, b.line4.examValueStartX, b.line4Y, b.line4.examValueEndX - b.line4.examValueStartX, s.exam.size, s.exam.minSize, 'center', 'exam');
     drawing.text(fonts.canterbury_regular, 'He/She Secured Grade', b.line4.static2X, b.line4Y, s.static.size, Infinity, s.static.size, 'left', 'grade label');
     drawing.underline(fonts.monotype_corsiva_regular, data.grade, b.line4.gradeValueStartX, b.line4Y, b.line4.gradeValueEndX - b.line4.gradeValueStartX, s.dynamic.size, s.dynamic.minSize, 'center', 'grade');
+    const cgpaMeasureText = data.cgpa || '4.00';
+    const cgpaWidth = fonts.monotype_corsiva_regular.widthOfTextAtSize(cgpaMeasureText, s.dynamic.size);
+    const cgpaUnderlineStartX = b.line5.cgpaValueX - b.line5.cgpaPaddingLeft;
+    const cgpaUnderlineEndX = b.line5.cgpaValueX + cgpaWidth + b.line5.cgpaPaddingRight;
+    const cgpaRightTextX = cgpaUnderlineEndX + b.line5.gapAfterCgpa;
     drawing.line(
-      { x: b.line5.cgpaUnderlineStartX, y: b.line5Y - config.lines.underlineOffset },
-      { x: b.line5.cgpaUnderlineEndX, y: b.line5Y - config.lines.underlineOffset },
+      { x: cgpaUnderlineStartX, y: b.line5Y - config.lines.underlineOffset },
+      { x: cgpaUnderlineEndX, y: b.line5Y - config.lines.underlineOffset },
       'cgpa guide'
     );
     drawing.text(fonts.canterbury_regular, 'His/Her C.G.P.A', b.line5.leftTextX, b.line5Y,
       s.static.size, Infinity, s.static.size, 'left', 'cgpa left label');
     drawing.text(fonts.monotype_corsiva_regular, data.cgpa, b.line5.cgpaValueX, b.line5Y,
-      s.dynamic.size, b.line5.cgpaUnderlineEndX - b.line5.cgpaValueX, s.dynamic.minSize, 'left', 'cgpa');
-    drawing.text(fonts.canterbury_regular, 'on a scale of 4.00 .', b.line5.rightTextX, b.line5Y,
-      s.static.size, b.line5.rightTextEndX - b.line5.rightTextX, s.static.size, 'left', 'scale label');
+      s.dynamic.size, cgpaUnderlineEndX - b.line5.cgpaValueX, s.dynamic.minSize, 'left', 'cgpa');
+    drawing.text(fonts.canterbury_regular, 'on a scale of 4.00 .', cgpaRightTextX, b.line5Y,
+      s.static.size, b.line5.rightTextEndX - cgpaRightTextX, s.static.size, 'left', 'scale label');
     drawing.safeTextRun(fonts.calibri_regular, `Date of Result Publication: ${data.publicationDate}`,
       f.dateBlockX, f.publicationDateY, s.footer.size, 'publication date');
     drawing.safeTextRun(fonts.calibri_regular, `Date of Issue: ${data.issueDate}`,
@@ -215,7 +242,11 @@ class CertificatePrintPdfService {
     const bytes = await doc.save({ useObjectStreams: false });
     if (bytes.length < 1000) throw new CertificatePrintError('Certificate print generation produced an unexpectedly small PDF.', 'EMPTY_PDF');
     const diagnostics = { page: { ...config.page }, globalOffset: { ...config.globalOffset }, ink: { r: 0, g: 0, b: 0, opacity: 1 }, fonts: embedded.status,
-      bodyBlock: b, footerBlock: { ...f }, footerQr: { x: f.qrX, y: f.qrY, size: f.qrSize, verificationUrl }, registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX,
+      bodyBlock: b, cgpaRow: { cgpaWidth, cgpaUnderlineStartX, cgpaUnderlineEndX,
+        rightTextX: cgpaRightTextX, gapAfterCgpa: b.line5.gapAfterCgpa },
+      parentRow: { parentSize, fatherWidth, ampWidth, motherWidth,
+        fatherX, ampX, motherX, sideGap: b.line2.sideGap, combinedWidth: parentValueWidth },
+      footerBlock: { ...f }, footerQr: { x: f.qrX, y: f.qrY, size: f.qrSize, verificationUrl }, registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX,
         sessionLabelWidth, sessionUnderlineStartX },
       textDrawCount: drawing.operations.text.length, lineDrawCount: drawing.operations.lines.length,
       coordinates: drawing.operations, pdfByteLength: bytes.length };
