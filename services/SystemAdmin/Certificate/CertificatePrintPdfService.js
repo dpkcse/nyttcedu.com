@@ -46,7 +46,8 @@ function createDrawing(page) {
     validatePoint(field, point);
     validatePoint(`${field} end`, { x: point.x + Math.min(measured, Number.isFinite(maxWidth) ? maxWidth : measured), y: point.y });
     page.drawText(value, { ...point, font, size: actual, color: BLACK, opacity: 1 });
-    operations.text.push({ field, value, x: point.x, y: point.y, size: actual });
+    operations.text.push({ field, value, x: point.x, y: point.y, size: actual,
+      width: measured, textRuns: 1, align });
     return { size: actual, width: measured, overflow: measured > maxWidth };
   };
   // Drawing label glyphs independently prevents custom-font ligature/substitution
@@ -96,7 +97,8 @@ async function embedFonts(doc, registry = config.fonts) {
       const bytes = await fs.promises.readFile(file);
       // Full embedding avoids a browser/PDF-viewer compatibility failure observed with
       // fontkit's generated subset fonts: valid content streams displayed no glyphs.
-      fonts[name] = await doc.embedFont(bytes, { subset: false });
+      const features = name === 'calibri_italic' ? { liga: false, clig: false } : undefined;
+      fonts[name] = await doc.embedFont(bytes, { subset: false, features });
       status.push({ name, path: fontDisplayPath(file), bytes: stat.size, embedded: true });
     } catch (error) {
       console.error(`[certificate-print] font embedding failed at ${file}: ${error.message}`);
@@ -127,7 +129,7 @@ class CertificatePrintPdfService {
     const helvetica = await doc.embedFont(StandardFonts.Helvetica);
     const embedded = await embedFonts(doc);
     const fonts = embedded.fonts; const drawing = createDrawing(page);
-    const s = config.styles, b = config.bodyBlock, f = config.footer;
+    const s = config.styles, b = config.bodyBlock, f = config.footerBlock;
     const registrationLabelWidth = fonts.calibri_regular.widthOfTextAtSize('Registration No.', s.meta.size);
     const minimumSharedValueX = config.registrationSessionBlock.labelX
       + registrationLabelWidth + config.registrationSessionBlock.labelToLineGap;
@@ -176,15 +178,21 @@ class CertificatePrintPdfService {
       s.dynamic.size, b.line5.cgpaUnderlineEndX - b.line5.cgpaValueX, s.dynamic.minSize, 'left', 'cgpa');
     drawing.text(fonts.canterbury_regular, 'on a scale of 4.00 .', b.line5.rightTextX, b.line5Y,
       s.static.size, b.line5.rightTextEndX - b.line5.rightTextX, s.static.size, 'left', 'scale label');
-    drawing.text(fonts.calibri_regular, `Date of Publication of Result: ${data.publicationDate}${data.publicationDate ? '.' : ''}`, f.publicationX, f.publicationY, s.footer.size, Infinity, s.footer.size, 'left', 'publication date');
-    drawing.text(fonts.calibri_regular, `Date of Issue: ${data.issueDate}${data.issueDate ? '.' : ''}`, f.issueX, f.issueY, s.footer.size, Infinity, s.footer.size, 'left', 'issue date');
-    drawing.line({ x: f.comparedLine.startX, y: f.comparedLine.y }, { x: f.comparedLine.endX, y: f.comparedLine.y }, 'compared signature guide');
-    drawing.line({ x: f.controllerLine.startX, y: f.controllerLine.y }, { x: f.controllerLine.endX, y: f.controllerLine.y }, 'controller signature guide');
-    drawing.text(fonts.calibri_italic, 'Compared by', f.comparedLine.startX, f.comparedCaptionY, s.signature.size, f.comparedLine.endX - f.comparedLine.startX, s.signature.minSize, 'center', 'compared caption');
-    const controllerCaption = 'Deputy / Controller of Examinations';
+    drawing.safeTextRun(fonts.calibri_regular, `Date of Result Publication: ${data.publicationDate}`,
+      f.dateBlockX, f.publicationDateY, s.footer.size, 'publication date');
+    drawing.safeTextRun(fonts.calibri_regular, `Date of Issue: ${data.issueDate}`,
+      f.dateBlockX, f.issueDateY, s.footer.size, 'issue date');
+    drawing.line({ x: f.comparedLineStartX, y: f.comparedLineY },
+      { x: f.comparedLineEndX, y: f.comparedLineY }, 'compared signature guide');
+    drawing.line({ x: f.controllerLineStartX, y: f.controllerLineY },
+      { x: f.controllerLineEndX, y: f.controllerLineY }, 'controller signature guide');
+    drawing.text(fonts.calibri_italic, 'Compared by', f.comparedLineStartX, f.comparedCaptionY,
+      s.signature.size, f.comparedLineEndX - f.comparedLineStartX, s.signature.size,
+      'center', 'compared caption');
+    const controllerCaption = 'Deputy/Controller of Examinations';
     const controllerCaptionSize = 15;
     const controllerCaptionWidth = fonts.calibri_italic.widthOfTextAtSize(controllerCaption, controllerCaptionSize);
-    const controllerSignatureCenterX = (f.controllerLine.startX + f.controllerLine.endX) / 2;
+    const controllerSignatureCenterX = (f.controllerLineStartX + f.controllerLineEndX) / 2;
     const controllerCaptionX = controllerSignatureCenterX - controllerCaptionWidth / 2;
     const controllerCaptionPoint = offset({ x: controllerCaptionX, y: f.controllerCaptionY });
     page.drawText(controllerCaption, {
@@ -198,8 +206,8 @@ class CertificatePrintPdfService {
       type: 'png', errorCorrectionLevel: 'M', margin: 1, width: 232,
     });
     const qrImage = await doc.embedPng(qrBuffer);
-    page.drawImage(qrImage, { x: f.footerQr.x + config.globalOffset.x, y: f.footerQr.y + config.globalOffset.y,
-      width: f.footerQr.size, height: f.footerQr.size });
+    page.drawImage(qrImage, { x: f.qrX + config.globalOffset.x, y: f.qrY + config.globalOffset.y,
+      width: f.qrSize, height: f.qrSize });
     drawProof(page, helvetica, drawing, certificate.id);
 
     if (drawing.operations.text.length === 0) throw new CertificatePrintError('Certificate print generation produced zero text draw operations.', 'EMPTY_PDF');
@@ -207,7 +215,7 @@ class CertificatePrintPdfService {
     const bytes = await doc.save({ useObjectStreams: false });
     if (bytes.length < 1000) throw new CertificatePrintError('Certificate print generation produced an unexpectedly small PDF.', 'EMPTY_PDF');
     const diagnostics = { page: { ...config.page }, globalOffset: { ...config.globalOffset }, ink: { r: 0, g: 0, b: 0, opacity: 1 }, fonts: embedded.status,
-      bodyBlock: b, footerQr: { ...f.footerQr, verificationUrl }, registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX,
+      bodyBlock: b, footerBlock: { ...f }, footerQr: { x: f.qrX, y: f.qrY, size: f.qrSize, verificationUrl }, registrationSessionBlock: { ...r, registrationLabelWidth, minimumSharedValueX,
         sessionLabelWidth, sessionUnderlineStartX },
       textDrawCount: drawing.operations.text.length, lineDrawCount: drawing.operations.lines.length,
       coordinates: drawing.operations, pdfByteLength: bytes.length };

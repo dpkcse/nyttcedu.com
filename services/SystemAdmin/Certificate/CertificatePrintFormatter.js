@@ -27,7 +27,7 @@ function formatCertificateDate(value) {
   if (Number.isNaN(parsed.getTime())) return text;
   return new Intl.DateTimeFormat('en-US', {
     timeZone: dateOnly ? 'UTC' : BUSINESS_TIME_ZONE,
-    month: 'short', day: '2-digit', year: 'numeric',
+    month: 'long', day: 'numeric', year: 'numeric',
   }).format(parsed);
 }
 

@@ -53,15 +53,20 @@ module.exports = Object.freeze({
     line5: { leftTextX: 82, cgpaUnderlineStartX: 232, cgpaValueX: 242,
       cgpaUnderlineEndX: 609, rightTextX: 619.62, rightTextEndX: 765 },
   },
-  footer: {
-    publicationX: 82, publicationY: 112, issueX: 82, issueY: 94,
-    comparedLine: { startX: 330, endX: comparedSignatureEndX, y: 112 }, comparedCaptionY: 87,
-    controllerLine: { startX: controllerSignatureStartX, endX: 760, y: 112 }, controllerCaptionY: 87,
-    footerQr: {
-      // Center the square in the actual gap between the two signature blocks.
-      x: (comparedSignatureEndX + controllerSignatureStartX - footerQrSize) / 2,
-      y: 76,
-      size: footerQrSize,
-    },
+  footerBlock: {
+    dateBlockX: 82,
+    publicationDateY: 112,
+    issueDateY: 94,
+    comparedLineStartX: 330,
+    comparedLineEndX: comparedSignatureEndX,
+    comparedLineY: 112,
+    comparedCaptionY: 87,
+    qrX: (comparedSignatureEndX + controllerSignatureStartX - footerQrSize) / 2,
+    qrY: 76,
+    qrSize: footerQrSize,
+    controllerLineStartX: controllerSignatureStartX,
+    controllerLineEndX: 760,
+    controllerLineY: 112,
+    controllerCaptionY: 87,
   },
 });

@@ -21,8 +21,8 @@ test('formatters produce official display values and safe blanks', () => {
   const data = formatter.mapCertificate(sample);
   assert.equal(data.session, 'July 2023 to Dec 2025');
   assert.equal(data.exam, 'Dec-2025');
-  assert.equal(data.publicationDate, 'Jan 23, 2026');
-  assert.equal(data.issueDate, 'Feb 09, 2026');
+  assert.equal(data.publicationDate, 'January 23, 2026');
+  assert.equal(data.issueDate, 'February 9, 2026');
   assert.equal(data.cgpa, '3.58');
   assert.equal(data.grade, '“A”');
   for (const empty of [null, undefined, 'null', 'undefined', 'N/A', 'Not Applicable']) assert.equal(formatter.safeText(empty), '');
@@ -30,8 +30,8 @@ test('formatters produce official display values and safe blanks', () => {
 
 test('timestamp dates use Asia/Dhaka while DATE columns preserve their calendar day', () => {
   assert.equal(formatter.BUSINESS_TIME_ZONE, 'Asia/Dhaka');
-  assert.equal(formatter.formatCertificateDate('2026-07-09T18:00:00.000Z'), 'Jul 10, 2026');
-  assert.equal(formatter.formatCertificateDate('2026-07-09'), 'Jul 09, 2026');
+  assert.equal(formatter.formatCertificateDate('2026-07-09T18:00:00.000Z'), 'July 10, 2026');
+  assert.equal(formatter.formatCertificateDate('2026-07-09'), 'July 9, 2026');
 });
 
 test('filename sanitizes registration slash', () => assert.equal(Service.filename('50188/256517'), 'certificate-print-50188-256517.pdf'));
@@ -64,12 +64,12 @@ test('PDF contains only the footer QR image and retains blank missing fields', a
 });
 test('footer QR is centered in the gap between unchanged signature blocks', async () => {
   const output = await Service.generate(sample);
-  const { footer } = config;
-  assert.equal(footer.footerQr.size, 58);
-  assert.equal(footer.footerQr.x + footer.footerQr.size / 2,
-    (footer.comparedLine.endX + footer.controllerLine.startX) / 2);
-  assert.ok(footer.footerQr.x >= footer.comparedLine.endX);
-  assert.ok(footer.footerQr.x + footer.footerQr.size <= footer.controllerLine.startX);
+  const footer = config.footerBlock;
+  assert.equal(footer.qrSize, 58);
+  assert.equal(footer.qrX + footer.qrSize / 2,
+    (footer.comparedLineEndX + footer.controllerLineStartX) / 2);
+  assert.ok(footer.qrX >= footer.comparedLineEndX);
+  assert.ok(footer.qrX + footer.qrSize <= footer.controllerLineStartX);
   assert.equal(output.diagnostics.footerQr.verificationUrl,
     `https://nyttcedu.com/certificate/verify/${'a'.repeat(64)}`);
 });
@@ -77,19 +77,56 @@ test('controller caption is one centered Calibri Italic 15 pt text run', async (
   const output = await Service.generate(sample);
   const caption = output.diagnostics.coordinates.text.filter(item => item.field === 'controller caption');
   assert.equal(caption.length, 1);
-  assert.equal(caption[0].value, 'Deputy / Controller of Examinations');
+  assert.equal(caption[0].value, 'Deputy/Controller of Examinations');
   assert.equal(caption[0].size, 15);
   assert.equal(caption[0].textRuns, 1);
   assert.equal(caption[0].align, 'center');
   assert.equal(caption[0].x + caption[0].width / 2,
-    (config.footer.controllerLine.startX + config.footer.controllerLine.endX) / 2);
+    (config.footerBlock.controllerLineStartX + config.footerBlock.controllerLineEndX) / 2);
+});
+test('footer uses exact labels, aligned vector guides, and one-run captions', async () => {
+  const output = await Service.generate(sample);
+  const footer = config.footerBlock;
+  const text = output.diagnostics.coordinates.text;
+  const lines = output.diagnostics.coordinates.lines;
+  const publication = text.find(item => item.field === 'publication date');
+  const issue = text.find(item => item.field === 'issue date');
+  const compared = text.find(item => item.field === 'compared caption');
+  const controller = text.find(item => item.field === 'controller caption');
+  const comparedLine = lines.find(item => item.field === 'compared signature guide');
+  const controllerLine = lines.find(item => item.field === 'controller signature guide');
+
+  assert.deepEqual([publication.value, issue.value], [
+    'Date of Result Publication: January 23, 2026',
+    'Date of Issue: February 9, 2026',
+  ]);
+  assert.deepEqual([publication.x, issue.x], [footer.dateBlockX, footer.dateBlockX]);
+  assert.deepEqual([publication.size, issue.size], [12, 12]);
+  assert.equal(compared.value, 'Compared by');
+  assert.equal(controller.value, 'Deputy/Controller of Examinations');
+  assert.deepEqual([compared.y, controller.y], [footer.comparedCaptionY, footer.controllerCaptionY]);
+  assert.equal(compared.y, controller.y);
+  assert.deepEqual([compared.size, controller.size], [15, 15]);
+  assert.equal(comparedLine.start.y, controllerLine.start.y);
+  assert.equal(comparedLine.end.y, controllerLine.end.y);
+  assert.equal(compared.x + compared.width / 2,
+    (footer.comparedLineStartX + footer.comparedLineEndX) / 2);
+  assert.equal(controller.x + controller.width / 2,
+    (footer.controllerLineStartX + footer.controllerLineEndX) / 2);
+});
+test('missing footer dates keep both exact labels visible with blank values', async () => {
+  const output = await Service.generate({ ...sample, result_publish_date: null, issue_date: null });
+  const text = output.diagnostics.coordinates.text;
+  assert.equal(text.find(item => item.field === 'publication date').value,
+    'Date of Result Publication:');
+  assert.equal(text.find(item => item.field === 'issue date').value, 'Date of Issue:');
 });
 test('static labels and guides render when every optional value is null', async () => {
   const output = await Service.generate({ ...sample, reg_no:null, exam_month:null, exam_year:null,
     session:null, passing_year:null, cgpa:null, result_publish_date:null });
   const drawn = output.diagnostics.coordinates.text.map(operation => operation.value);
   for (const label of ['Registration No.', 'This Is To Certify That', 'His/Her C.G.P.A', 'Compared by',
-    'Deputy / Controller of Examinations']) assert.ok(drawn.includes(label));
+    'Deputy/Controller of Examinations']) assert.ok(drawn.includes(label));
   assert.ok(output.diagnostics.coordinates.lines.some(operation => operation.field === 'registration value guide'));
 });
 test('production PDF uses opaque black drawing operations and contains no proof marker', async () => {
